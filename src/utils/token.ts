@@ -1,3 +1,4 @@
+import { jwtDecode } from "jwt-decode";
 import type { SignedInUser } from "../types/user";
 
 const TOKEN = "token";
@@ -23,4 +24,15 @@ export const saveSession = (token: string, user: SignedInUser): void => {
 export const removeToken = (): void => {
   localStorage.removeItem(TOKEN);
   localStorage.removeItem(USER);
+};
+
+/** Your id, read from the session. Browsers that signed in long ago have a saved user without one. */
+export const getMyId = (): string | undefined => {
+  const token = getToken();
+  if (!token) return undefined;
+  try {
+    return jwtDecode<{ id?: string }>(token).id;
+  } catch {
+    return undefined;
+  }
 };

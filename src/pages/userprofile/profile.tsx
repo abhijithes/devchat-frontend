@@ -1,192 +1,25 @@
-import { useRef, useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { uploadFiles } from "../../services/upload-service";
-import { getProfile, updateProfile } from "../../services/user-service";
-import type { Profile, ProfileChanges } from "../../types/user";
-import { jwtDecode } from "jwt-decode";
-import avatar from "../../assets/avatar.jpg";
+import { useState } from "react";
 import { CircularProgress } from "@mui/material";
-import { Edit, Save, Cancel, CloudUpload } from "@mui/icons-material";
-import { useSnackBar } from "../../components/snack-bar/snack-bar-context";
+import { Cancel, Save } from "@mui/icons-material";
+import { ChevronsRight } from "lucide-react";
+import { Link, Navigate } from "react-router-dom";
 import { Pinnedprojects } from "../../components/pinnedprojects/pinnedprojects";
-import { getUserPublicInfo, setUserPublicInfo } from "../../utils/token";
-import { Link } from "react-router-dom";
-import { ChevronsRight, X } from "lucide-react";
+import { fieldStyle } from "../../components/profile/fieldStyle";
+import { EditButton, ProfileField } from "../../components/profile/ProfileField";
+import { ProfileHeader } from "../../components/profile/ProfileHeader";
+import { SocialLinks } from "../../components/profile/SocialLinks";
+import { useProfileEditor } from "../../components/profile/useProfileEditor";
+import { getMyId } from "../../utils/token";
 
-export default function ProfilePage() {
-    const inputRef = useRef<HTMLInputElement>(null);
-    const [preview, setPreview] = useState<string | null>(avatar);
-    const [editableFields, setEditableFields] = useState({
-        firstName: false,
-        lastName: false,
-        email: false,
-        about: false,
-        location: false,
-        socials: false,
-    });
-    const queryClient = useQueryClient();
-    const { showSnackBar } = useSnackBar();
-    // Get user ID from token
-    const jwttoken = localStorage.getItem("token");
-    if (!jwttoken) {
-        window.location.href = "/login";
-        return null;
-    }
+type EditableField = "firstName" | "lastName" | "location" | "socials" | "about";
 
-    const decoded = jwtDecode<{ id: string }>(jwttoken);
-    const { id } = decoded;
+const ProfileEditor = ({ id }: { id: string }) => {
+    const [editing, setEditing] = useState<EditableField[]>([]);
+    const { user, preview, isLoading, isSaving, isUploading, edit, save, savePicture, reload } = useProfileEditor(
+        id,
+        () => setEditing([]),
+    );
 
-    // TanStack Query for user profile
-    const {
-        data: user,
-        isLoading,
-        isError,
-        refetch,
-    } = useQuery<Profile, Error>({
-        queryKey: ["user", id],
-        queryFn: () => getProfile(id),
-        enabled: !!id,
-        // The fields being edited are kept in this query, so loading it again would undo them.
-        refetchOnWindowFocus: false,
-        refetchOnReconnect: false,
-    });
-
-    // Mutation for updating user profile
-    const updateProfileMutation = useMutation<Profile, Error, { id: string; userData: ProfileChanges }>({
-        mutationFn: ({ id, userData }) => updateProfile(id, userData),
-        onSuccess: (data) => {
-            // The answer has no project lists, and the pins only as ids, so those stay as they were.
-            queryClient.setQueryData<Profile>(["user", id], (old) =>
-                old ? { ...old, ...data, pinnedProjects: old.pinnedProjects } : old
-            );
-            setEditableFields({
-                firstName: false,
-                lastName: false,
-                email: false,
-                about: false,
-                location: false,
-                socials: false,
-            });
-            setUserPublicInfo({
-                ...getUserPublicInfo(),
-                firstName: data.firstName,
-                lastName: data.lastName,
-                email: data.email,
-                profilePicture: data.profilePicture,
-            });
-            showSnackBar("Profile saved", "success", 3000);
-        },
-        onError: (error: Error) => {
-            console.error("Error updating profile:", error.message);
-            showSnackBar("Your profile couldn't be saved. Please try again.", "error", 3000);
-        },
-    });
-
-    // Mutation for uploading profile picture
-    const uploadPfpMutation = useMutation<string, Error, File>({
-        mutationFn: async (file: File): Promise<string> => {
-            setPreview(URL.createObjectURL(file));
-            const [{ url: pfpUrl }] = await uploadFiles([file]);
-
-            await updateProfileMutation.mutateAsync({
-                id,
-                userData: { profilePicture: pfpUrl },
-            });
-            showSnackBar("Picture saved. The menu shows it after the next reload.", "success", 4000);
-
-            return pfpUrl;
-        },
-        onError: (error: Error) => {
-            console.error("Error uploading profile picture:", error.message);
-            setPreview(null);
-            showSnackBar("Your picture couldn't be saved. Please try again.", "error", 3000);
-        },
-    });
-
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            uploadPfpMutation.mutate(file);
-        }
-    };
-
-    const handleEdit = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-        const { name, value } = e.target;
-
-        queryClient.setQueryData(["user", id], (oldData: Profile | undefined) => {
-            if (!oldData) return oldData;
-
-            const match = name.match(/^socials\[(\d+)\]\.(\w+)$/);
-
-            // Check if the name belongs to socials array
-            if (match) {
-                const index = parseInt(match[1]);
-                const key = match[2];
-                const updatedSocials = [...(oldData.socials || [])];
-                updatedSocials[index] = { ...updatedSocials[index], [key]: value };
-                return { ...oldData, socials: updatedSocials };
-            }
-
-            //  Otherwise handle top-level fields normally
-            return { ...oldData, [name]: value };
-        });
-    };
-
-    const handleSubmit = () => {
-        if (user) {
-            updateProfileMutation.mutate({ id, userData: user });
-        }
-    };
-
-    const handleReset = () => {
-        // Refetch original data to reset changes
-        queryClient.invalidateQueries({ queryKey: ["user", id] });
-        setEditableFields({
-            firstName: false,
-            lastName: false,
-            email: false,
-            about: false,
-            location: false,
-            socials: false,
-        });
-    };
-
-    // Check if there are unsaved changes by comparing with server data
-    const hasChanges = user || queryClient.getQueryData(["user", id]) !== user;
-
-    //  socio link edit section
-
-    const handleAddSocial = () => {
-        queryClient.setQueryData(["user", id], (oldData: Profile | undefined) => {
-            if (!oldData) return oldData;
-            return {
-                ...oldData,
-                socials: [...(oldData.socials || []), { field: "", link: "" }],
-            };
-        });
-    };
-
-    const handleRemoveSocial = (index: number) => {
-        queryClient.setQueryData(["user", id], (oldData: Profile | undefined) => {
-            if (!oldData) return oldData;
-            return {
-                ...oldData,
-                socials: oldData.socials.filter((_, i) => i !== index),
-            };
-        });
-    };
-    // Set preview when user data loads
-    useEffect(() => {
-        if (user?.profilePicture) {
-            setPreview(user.profilePicture);
-        }
-    }, [user?.profilePicture]);
-
-    const handleChangePins = async () => {
-        await refetch();
-    };
-
-    // Loading state
     if (isLoading) {
         return (
             <div className="w-full h-full flex justify-center items-center p-4">
@@ -198,8 +31,7 @@ export default function ProfilePage() {
         );
     }
 
-    // Error state
-    if (isError || !user) {
+    if (!user) {
         return (
             <div className="w-full h-full flex justify-center items-center p-4">
                 <div className="text-center">
@@ -215,64 +47,27 @@ export default function ProfilePage() {
         );
     }
 
+    const toggleEdit = (field: EditableField) =>
+        setEditing((prev) => (prev.includes(field) ? prev.filter((other) => other !== field) : [...prev, field]));
+
+    const reset = () => {
+        reload();
+        setEditing([]);
+    };
+
+    const isEditingAbout = editing.includes("about");
+
     return (
         <div>
             <div className="w-full">
-                {/* Profile Header */}
-                <div className="bg-gradient-to-l from-zinc-50 to-white rounded-t-2xl border border-b-0 border-gray-100 p-3 md:p-8">
-                    <div className="flex flex-col md:flex-row items-center gap-8">
-                        {/* Profile Picture */}
-                        <div className="relative group">
-                            <div className="w-32 h-32 rounded-xl border-4 border-white overflow-hidden">
-                                <img
-                                    src={user.profilePicture || preview || avatar}
-                                    alt="Profile"
-                                    className="w-full h-full object-cover"
-                                />
-                                {(uploadPfpMutation.isPending || updateProfileMutation.isPending) && (
-                                    <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-                                        <CircularProgress size={30} className="text-white" />
-                                    </div>
-                                )}
-                            </div>
-                            <button
-                                onClick={() => inputRef.current?.click()}
-                                className="absolute -bottom-2 -right-2 bg-gradient-to-r from-zinc-800 to-zinc-600 text-white p-2 rounded-full hover:shadow-xl transform hover:scale-105 transition-all duration-200"
-                                disabled={uploadPfpMutation.isPending}
-                            >
-                                <CloudUpload className="w-5 h-5" />
-                            </button>
-                            <input
-                                type="file"
-                                className="hidden"
-                                ref={inputRef}
-                                onChange={handleFileChange}
-                                accept="image/*"
-                            />
-                        </div>
+                <ProfileHeader
+                    user={user}
+                    preview={preview}
+                    isUploading={isUploading}
+                    isSaving={isSaving}
+                    onPicture={savePicture}
+                />
 
-                        {/* User Info */}
-                        <div className="flex-1 text-center md:text-left">
-                            <h1 className="text-3xl font-bold text-gray-900 mb-2">
-                                {user.firstName} {user.lastName}
-                            </h1>
-                            <p className="text-gray-600 mb-3 flex items-center justify-center md:justify-start gap-2">
-                                <span className="w-2 h-2 bg-green-500 rounded-full"></span>
-                                Member since{" "}
-                                {new Date(user.createdAt).toLocaleDateString("en-US", {
-                                    year: "numeric",
-                                    month: "long",
-                                    day: "numeric",
-                                })}
-                            </p>
-                            <p className="text-gray-700 leading-relaxed text-left">
-                                {user.about || "No bio yet. Write something about yourself!"}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* view in public mode */}
                 <div className="p-5 px-8 border border-zinc-100 space-y-3 group ">
                     <Link
                         className="w-max flex gap-2 items-center  text-cliped-gradient-blue  "
@@ -289,28 +84,24 @@ export default function ProfilePage() {
                         <h2 className="text-lg md:text-2xl font-bold text-gray-900">Edit Profile</h2>
                         <div className="flex gap-3">
                             <button
-                                onClick={handleReset}
-                                disabled={!hasChanges || updateProfileMutation.isPending}
-                                className={`flex items-center gap-2 px-2 md:px-4 md:py-2 rounded-lg border transition-all duration-200 ${
-                                    hasChanges && !updateProfileMutation.isPending
-                                        ? "border-gray-300 text-gray-700 hover:bg-gray-50"
-                                        : "border-gray-200 text-gray-400 cursor-not-allowed"
-                                }`}
+                                onClick={reset}
+                                disabled={isSaving}
+                                className="flex items-center gap-2 px-2 md:px-4 md:py-2 rounded-lg border transition-all duration-200 border-gray-300 text-gray-700 hover:bg-gray-50 disabled:border-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed"
                             >
                                 <Cancel className="w-5 h-5" />
                                 Reset
                             </button>
                             <button
-                                onClick={handleSubmit}
-                                disabled={!hasChanges || updateProfileMutation.isPending}
+                                onClick={save}
+                                disabled={isSaving}
                                 className={`flex items-center gap-2 px-2 md:px-4 py-2 rounded-lg transition-all duration-200 ${
-                                    hasChanges && !updateProfileMutation.isPending
-                                        ? "bg-gradient-to-r from-blue-500 to-purple-600 text-white hover:transform hover:scale-105"
-                                        : "bg-gray-200 text-gray-400 cursor-not-allowed"
+                                    isSaving
+                                        ? "bg-gray-200 text-gray-400 cursor-not-allowed"
+                                        : "bg-gradient-to-r from-blue-500 to-purple-600 text-white hover:transform hover:scale-105"
                                 }`}
                             >
                                 <Save className="w-5 h-5" />
-                                {updateProfileMutation.isPending ? (
+                                {isSaving ? (
                                     "Saving..."
                                 ) : (
                                     <>
@@ -322,243 +113,91 @@ export default function ProfilePage() {
                     </div>
 
                     <div className="space-y-3 md:space-y-6 max-w-full">
-                        {/* First Name */}
-                        <div className="flex flex-col sm:flex-row sm:items-center md:gap-4 p-4 rounded-xl border border-zinc-200 transition-colors duration-200 max-w-full">
-                            <label className="text-base md:text-lg font-semibold text-gray-700 sm:min-w-[120px]">
-                                First Name
-                            </label>
-                            <div className="flex-1 max-w-full flex items-center gap-3">
-                                <input
-                                    type="text"
-                                    maxLength={30}
-                                    value={user.firstName}
-                                    name="firstName"
-                                    onChange={handleEdit}
-                                    className={`flex-1 min-w-0 bg-transparent text-lg outline-none transition-all duration-20 ${
-                                        editableFields.firstName
-                                            ? "border-b-2 border-blue-500 pb-1"
-                                            : "border-b border-transparent"
-                                    }`}
-                                    disabled={!editableFields.firstName || updateProfileMutation.isPending}
-                                />
-                                <button
-                                    onClick={() =>
-                                        setEditableFields((prev) => ({
-                                            ...prev,
-                                            firstName: !editableFields.firstName,
-                                        }))
-                                    }
-                                    disabled={updateProfileMutation.isPending}
-                                    className="p-2 text-gray-400 hover:text-blue-500 hover:bg-white rounded-lg transition-colors duration-200"
-                                >
-                                    <Edit className="w-5 h-5" />
-                                </button>
-                            </div>
-                        </div>
+                        <ProfileField
+                            label="First Name"
+                            name="firstName"
+                            maxLength={30}
+                            value={user.firstName}
+                            onChange={(e) => edit({ firstName: e.target.value })}
+                            isEditing={editing.includes("firstName")}
+                            disabled={isSaving}
+                        >
+                            <EditButton
+                                label="first name"
+                                onClick={() => toggleEdit("firstName")}
+                                disabled={isSaving}
+                            />
+                        </ProfileField>
+                        <ProfileField
+                            label="Last Name"
+                            name="lastName"
+                            maxLength={30}
+                            value={user.lastName ?? ""}
+                            onChange={(e) => edit({ lastName: e.target.value })}
+                            isEditing={editing.includes("lastName")}
+                            disabled={isSaving}
+                        >
+                            <EditButton label="last name" onClick={() => toggleEdit("lastName")} disabled={isSaving} />
+                        </ProfileField>
+                        {/* The address can't be changed here */}
+                        <ProfileField label="Email" type="email" value={user.email} readOnly isEditing={false} />
+                        <ProfileField
+                            label="Location"
+                            name="location"
+                            value={user.location ?? ""}
+                            onChange={(e) => edit({ location: e.target.value })}
+                            isEditing={editing.includes("location")}
+                            disabled={isSaving}
+                        >
+                            <EditButton label="location" onClick={() => toggleEdit("location")} disabled={isSaving} />
+                        </ProfileField>
 
-                        {/* Last Name */}
-                        <div className="flex flex-col sm:flex-row sm:items-center md:gap-4 p-4 rounded-xl border border-zinc-200 transition-colors duration-200">
-                            <label className="text-base md:text-lg font-semibold text-gray-700 min-w-[120px]">
-                                Last Name
-                            </label>
-                            <div className="flex-1 flex items-center gap-3">
-                                <input
-                                    type="text"
-                                    maxLength={30}
-                                    value={user.lastName}
-                                    onChange={handleEdit}
-                                    name="lastName"
-                                    className={`flex-1 min-w-0 bg-transparent text-lg outline-none transition-all duration-200 ${
-                                        editableFields.lastName
-                                            ? "border-b-2 border-blue-500 pb-1"
-                                            : "border-b border-transparent"
-                                    }`}
-                                    disabled={!editableFields.lastName || updateProfileMutation.isPending}
-                                />
-                                <button
-                                    onClick={() =>
-                                        setEditableFields((prev) => ({
-                                            ...prev,
-                                            lastName: !editableFields.lastName,
-                                        }))
-                                    }
-                                    disabled={updateProfileMutation.isPending}
-                                    className="p-2 text-gray-400 hover:text-blue-500 hover:bg-white rounded-lg transition-colors duration-200"
-                                >
-                                    <Edit className="w-5 h-5" />
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Email */}
-                        <div className="flex flex-col sm:flex-row sm:items-center md:gap-4 p-4 rounded-xl border border-zinc-200 transition-colors duration-200">
-                            <label className="text-base md:text-lg font-semibold text-gray-700 min-w-[120px]">
-                                Email
-                            </label>
-                            <div className="flex-1 flex items-center gap-3">
-                                <input
-                                    type="email"
-                                    value={user.email}
-                                    onChange={handleEdit}
-                                    readOnly
-                                    name="email"
-                                    className={`flex-1 min-w-0 bg-transparent text-lg outline-none transition-all duration-200 ${
-                                        editableFields.email
-                                            ? "border-b-2 border-blue-500 pb-1"
-                                            : "border-b border-transparent"
-                                    }`}
-                                    disabled={!editableFields.email || updateProfileMutation.isPending}
-                                />
-                            </div>
-                        </div>
-                        {/* location */}
-                        <div className="flex flex-col sm:flex-row sm:items-center md:gap-4 p-4 rounded-xl border border-zinc-200 transition-colors duration-200 w-full">
-                            <label className="text-base md:text-lg font-semibold text-gray-700 min-w-[120px]">
-                                Location
-                            </label>
-                            <div className="flex-1 flex items-center gap-3">
-                                <input
-                                    type="text"
-                                    value={user.location || ""}
-                                    onChange={handleEdit}
-                                    name="location"
-                                    className={`flex-1 min-w-0 bg-transparent text-lg outline-none transition-all duration-200 ${
-                                        editableFields.location
-                                            ? "border-b-2 border-blue-500 pb-1"
-                                            : "border-b border-transparent"
-                                    }`}
-                                    disabled={!editableFields.location || updateProfileMutation.isPending}
-                                />
-                                <button
-                                    onClick={() =>
-                                        setEditableFields((prev) => ({
-                                            ...prev,
-                                            location: !editableFields.location,
-                                        }))
-                                    }
-                                    disabled={updateProfileMutation.isPending}
-                                    className="p-2 text-gray-400 hover:text-blue-500 hover:bg-white rounded-lg transition-colors duration-200"
-                                >
-                                    <Edit className="w-5 h-5" />
-                                </button>
-                            </div>
-                        </div>
-                        {/* Social Links */}
-                        <div className="flex flex-col sm:flex-row md:gap-4 p-4 rounded-xl border border-zinc-200 transition-colors duration-200">
-                            <label className="text-base md:text-lg font-semibold text-gray-700 md:min-w-[120px] sm:mt-2">
-                                Social Links
-                            </label>
-
-                            <div className="flex-1 flex flex-col gap-3 mt-2">
-                                {user.socials && user.socials.length > 0 ? (
-                                    user.socials.map((social, index) => (
-                                        <div
-                                            key={index}
-                                            className="flex flex-col items-center gap-3 border-b border-gray-200 pb-2 relative"
-                                        >
-                                            <input
-                                                type="text"
-                                                name={`socials[${index}].field`}
-                                                value={social.field}
-                                                onChange={handleEdit}
-                                                placeholder="Platform (e.g., LinkedIn)"
-                                                className={`w-full bg-transparent text-lg outline-none transition-all duration-200 font-medium`}
-                                                disabled={!editableFields.socials || updateProfileMutation.isPending}
-                                            />
-                                            <input
-                                                type="text"
-                                                name={`socials[${index}].link`}
-                                                value={social.link}
-                                                onChange={handleEdit}
-                                                placeholder="Profile link"
-                                                className={`w-full m-x-2 bg-transparent text-base md:text-lg outline-none transition-all duration-200 ${
-                                                    editableFields.socials
-                                                        ? "border-b-2 border-blue-500 pb-1"
-                                                        : "border-b border-transparent"
-                                                }`}
-                                                disabled={!editableFields.socials || updateProfileMutation.isPending}
-                                            />
-                                            {editableFields.socials && (
-                                                <button
-                                                    onClick={() => handleRemoveSocial(index)}
-                                                    disabled={updateProfileMutation.isPending}
-                                                    className="absolute top-0 right-2 p-2 text-gray-400 hover:text-red-500 hover:bg-white rounded-lg transition-colors duration-200"
-                                                >
-                                                    <X />
-                                                </button>
-                                            )}
-                                        </div>
-                                    ))
-                                ) : (
-                                    <p className="text-gray-500">No social links added yet.</p>
-                                )}
-
-                                {editableFields.socials && (
-                                    <button
-                                        onClick={handleAddSocial}
-                                        disabled={updateProfileMutation.isPending}
-                                        className="self-start mt-2 px-3 py-2 bg-blue-50 text-gray-700 font-medium rounded-lg hover:bg-blue-100 transition-all duration-200"
-                                    >
-                                        + Add Social Link
-                                    </button>
-                                )}
-
-                                <button
-                                    onClick={() =>
-                                        setEditableFields((prev) => ({
-                                            ...prev,
-                                            socials: !editableFields.socials,
-                                        }))
-                                    }
-                                    disabled={updateProfileMutation.isPending}
-                                    className="mt-2 p-2 text-gray-400 hover:text-blue-500 hover:bg-white rounded-lg transition-colors duration-200 self-start"
-                                >
-                                    <Edit className="w-5 h-5" />
-                                </button>
-                            </div>
-                        </div>
+                        <SocialLinks
+                            links={user.socials ?? []}
+                            isEditing={editing.includes("socials")}
+                            disabled={isSaving}
+                            onToggleEdit={() => toggleEdit("socials")}
+                            onChange={(socials) => edit({ socials })}
+                        />
 
                         {/* About */}
                         <div className="flex flex-col sm:flex-row md:gap-4 p-4 rounded-xl border border-zinc-200 transition-colors duration-200">
-                            <label className="text-base md:text-lg font-semibold text-gray-700 md:min-w-[120px] sm:mt-2">
+                            <label
+                                htmlFor="about"
+                                className="text-base md:text-lg font-semibold text-gray-700 md:min-w-[120px] sm:mt-2"
+                            >
                                 About
                             </label>
                             <div className="flex-1 flex flex-col gap-3">
                                 <textarea
-                                    value={user.about || ""}
+                                    id="about"
+                                    value={user.about ?? ""}
                                     maxLength={300}
-                                    onChange={handleEdit}
-                                    name="about"
+                                    onChange={(e) => edit({ about: e.target.value })}
                                     placeholder="Write something about yourself..."
-                                    rows={user.about.length > 0 ? 7 : 1}
-                                    className={`w-full bg-transparent text-lg outline-none resize-none transition-all duration-200 ${
-                                        editableFields.about
-                                            ? "border-b-2 border-blue-500 pb-1"
-                                            : "border-b border-transparent"
-                                    }`}
-                                    disabled={!editableFields.about || updateProfileMutation.isPending}
+                                    rows={user.about ? 7 : 1}
+                                    className={`w-full resize-none ${fieldStyle(isEditingAbout)}`}
+                                    disabled={!isEditingAbout || isSaving}
                                 />
                                 <div className="flex justify-between items-center">
-                                    <button
-                                        onClick={() =>
-                                            setEditableFields((prev) => ({
-                                                ...prev,
-                                                about: !editableFields.about,
-                                            }))
-                                        }
-                                        disabled={updateProfileMutation.isPending}
-                                        className="p-2 text-gray-400 hover:text-blue-500 hover:bg-white rounded-lg transition-colors duration-200 self-start"
-                                    >
-                                        <Edit className="w-5 h-5" />
-                                    </button>
-                                    <span className="text-sm text-gray-500">{user.about?.length || 0}/300</span>
+                                    <EditButton
+                                        label="about"
+                                        onClick={() => toggleEdit("about")}
+                                        disabled={isSaving}
+                                    />
+                                    <span className="text-sm text-gray-500">{user.about?.length ?? 0}/300</span>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-            <Pinnedprojects user={user} handleChange={handleChangePins} />
+            <Pinnedprojects user={user} handleChange={reload} />
         </div>
     );
+};
+
+export default function ProfilePage() {
+    const id = getMyId();
+    return id ? <ProfileEditor id={id} /> : <Navigate to="/login" replace />;
 }
