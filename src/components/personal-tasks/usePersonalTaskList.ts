@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import taskService from "../../services/personal-tasks-service";
 import type { Task, TaskInput } from "../../types/personal-tasks";
+import { errorMessage } from "../../utils/error-message";
 
 /** Your own to-do list, and every change to it. */
 export const usePersonalTaskList = () => {
@@ -11,7 +12,7 @@ export const usePersonalTaskList = () => {
   const [submitting, setSubmitting] = useState(false);
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
 
-  const fail = (err: unknown, fallback: string) => setError(err instanceof Error ? err.message : fallback);
+  const fail = (err: unknown, fallback: string) => setError(errorMessage(err, fallback));
 
   const replace = (id: string, change: (task: Task) => Task) =>
     setTasks((prev) => prev.map((task) => (task.id === id ? change(task) : task)));

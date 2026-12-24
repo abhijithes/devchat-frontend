@@ -11,7 +11,7 @@ export const NotificationSounds: { name: string; audioId: number; src?: string }
   { name: "Default", audioId: 1001, src: NotifationSoundOne },
   { name: "Chime", audioId: 1002, src: NotifationSoundTwo },
   { name: "Pop", audioId: 1003, src: NotifationSoundThree },
-  { name: "Slient", audioId: 0 },
+  { name: "Silent", audioId: 0 },
 ];
 
 export const MessageSounds = { received: MessageRecieveAuidio, sent: MessageSentAudio };
