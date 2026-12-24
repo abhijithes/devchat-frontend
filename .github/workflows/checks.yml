@@ -1,0 +1,35 @@
+# Runs on every pull request. Needs no secrets: the tests use invented
+# addresses and never reach the real server.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # The pnpm version comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint (known problems are listed in eslint-suppressions.json)
+        run: pnpm lint
+      - name: Tests
+        run: pnpm test
+      - name: Types and build
+        run: pnpm build
