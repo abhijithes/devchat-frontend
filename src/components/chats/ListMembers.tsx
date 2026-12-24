@@ -23,8 +23,7 @@ const ListMembers = ({
       const fetchUsers = async () => {
         try {
           setLoading(true);
-          const response = await getUserslist(searchTerm);
-          setUsersList(response?.data || []);
+          setUsersList(await getUserslist(searchTerm));
         } catch (error) {
           console.error("Error fetching users:", error);
         } finally {

@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import type { ProjectTaskResponse, Task } from "./TaskTypes";
-import api from "../../utils/axios";
-import { endpoints } from "../../constant/constant";
+import type { Task, TaskPage } from "../../types/task";
+import { deleteTask, getTasks, setTaskField } from "../../services/task-service";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AddTask } from "./AddTask";
 import { EditTask } from "./EditTask";
@@ -20,7 +19,7 @@ interface TaskTableProps {
   page?: number;
   limit?: number;
 }
-interface deleteTask {
+interface DeletedTask {
   id: string;
   name: string;
 }
@@ -38,21 +37,8 @@ export const getPriorityColor = (priority: Task["priority"]) => {
   }
 };
 
-// Fetch tasks
-const fetchTasks = async (
-  projectId: string,
-  page: number,
-  limit: number,
-  query: string,
-  sortField: string
-): Promise<ProjectTaskResponse> => {
-  const res = await api.get(
-    endpoints.getTasks(projectId, page, limit, query, sortField)
-  );
-  return res.data;
-};
 const patchUpdate = async ({ projectId, id, field, value }) => {
-  await api.patch(endpoints.updateTask(projectId, id), { [field]: value });
+  await setTaskField(projectId, id, field, value);
   return `${field} updated Successfully`;
 };
 
@@ -64,7 +50,7 @@ const TaskTable: React.FC<TaskTableProps> = ({
   const [showDialog, setShowDialog] = useState<
     "false" | "edit" | "add" | "delete"
   >("false");
-  const [deletingTask, setDeletingTask] = useState<deleteTask | null>({
+  const [deletingTask, setDeletingTask] = useState<DeletedTask | null>({
     id: "",
     name: "",
   });
@@ -114,10 +100,10 @@ const TaskTable: React.FC<TaskTableProps> = ({
     data: tasksData,
     isLoading,
     isError,
-  } = useQuery<ProjectTaskResponse, Error>({
+  } = useQuery<TaskPage, Error>({
     queryKey: ["tasks", projectId, currentPage, limit, debouncedSearch, sort],
     queryFn: () =>
-      fetchTasks(projectId, currentPage, limit, debouncedSearch, sort),
+      getTasks(projectId, { page: currentPage, limit, search: debouncedSearch, sort }),
     placeholderData: (prev) => prev,
     staleTime: 1000 * 60,
   });
@@ -182,10 +168,8 @@ const TaskTable: React.FC<TaskTableProps> = ({
     setShowDialog("false");
   };
 
-  const deleteTask = useMutation({
-    mutationFn: async (taskId: string) => {
-      await api.delete(endpoints.deleteTask(projectId, taskId));
-    },
+  const taskDeletion = useMutation({
+    mutationFn: (taskId: string) => deleteTask(projectId, taskId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
       closeDeleteModel();
@@ -212,7 +196,7 @@ const TaskTable: React.FC<TaskTableProps> = ({
           sort,
         ],
       });
-      const previousTasks = queryClient.getQueryData<ProjectTaskResponse>([
+      const previousTasks = queryClient.getQueryData<TaskPage>([
         "tasks",
         projectId,
         currentPage,
@@ -220,7 +204,7 @@ const TaskTable: React.FC<TaskTableProps> = ({
         debouncedSearch,
         sort,
       ]);
-      queryClient.setQueryData<ProjectTaskResponse>(
+      queryClient.setQueryData<TaskPage>(
         ["tasks", projectId, currentPage, limit, debouncedSearch, sort],
         (old) => {
           if (!old) return old;
@@ -277,7 +261,7 @@ const TaskTable: React.FC<TaskTableProps> = ({
   const handleDelete = async () => {
     try {
       if (!deletingTask.id) return;
-      deleteTask.mutate(deletingTask.id);
+      taskDeletion.mutate(deletingTask.id);
     } catch (error) {
       console.error(error);
     } finally {
@@ -767,7 +751,7 @@ const TaskTable: React.FC<TaskTableProps> = ({
           message={`Are you sure to delete "${deletingTask.name}?"`}
           onConfirm={handleDelete}
           onCancel={closeDeleteModel}
-          isDeleting={deleteTask.isPending}
+          isDeleting={taskDeletion.isPending}
         />
       )}
     </div>

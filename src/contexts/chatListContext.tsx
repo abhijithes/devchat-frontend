@@ -1,104 +1,63 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
-import type { BaseUserInfo } from "../constant/types";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getChatsList } from "../services/chat-service";
-
-export interface ChatsListType {
-  roomId: string;
-  user: BaseUserInfo;
-  allMembers: BaseUserInfo[];
-  unreadCount: number;
-  hasUnread: boolean;
-  name?: string;
-  type?: string;
-  lastMessage?: { text: string; senderId?: string; time?: string; messageId?: string } | string;
-  lastMessageTime?: string;
-}
+import type { ChatsListType, ServerChat } from "../types/chat";
+import { getToken } from "../utils/token";
 
 interface UsersInChatContextType {
   usersInChat: ChatsListType[];
-  setUsersInChat: React.Dispatch<React.SetStateAction<ChatsListType[]>>;
-  activeChat?: ChatsListType | null;
-  setActiveChat?: React.Dispatch<React.SetStateAction<ChatsListType | null>>;
-  onlineUsers?: string[];
-  setOnlineUsers?: React.Dispatch<React.SetStateAction<string[]>>;
+  /** The chat that is open. */
+  activeChat: ChatsListType | null;
+  setActiveChat: (chat: ChatsListType | null) => void;
+  onlineUsers: string[];
+  setOnlineUsers: (ids: string[]) => void;
   /** The first load of the chat list: still running, or failed. */
   isLoadingChats: boolean;
   isChatListError: boolean;
-  removeUserFromChat: (_id: string) => void;
-  clearUsers: () => void;
 }
 
 const UsersInChatContext = createContext<UsersInChatContextType | null>(null);
 
+const toChatList = (chats: ServerChat[]): ChatsListType[] =>
+  chats.flatMap(({ _id, members, unreadCount, hasUnread, type, name, lastMessage, lastMessageTime }) =>
+    members?.length
+      ? [{ roomId: _id, user: members[0], allMembers: members, unreadCount, hasUnread, type, name, lastMessage, lastMessageTime }]
+      : [],
+  );
+
 export const UsersInChatProvider = ({ children }: { children: ReactNode }) => {
   const [usersInChat, setUsersInChat] = useState<ChatsListType[]>([]);
   const [onlineUsers, setOnlineUsers] = useState<string[]>([]);
-
   const [activeChat, setActiveChat] = useState<ChatsListType | null>(null);
 
-  const { data: chatsList, isPending, isError } = useQuery({
+  const { data: chats, isPending, isError } = useQuery({
     queryKey: ["chatList"],
-    queryFn: async () => await getChatsList(),
+    queryFn: getChatsList,
+    enabled: !!getToken(),
   });
 
   useEffect(() => {
-    if (chatsList?.data?.chats) {
-      const list: ChatsListType[] = chatsList.data.chats
-        .filter((chat: any) => chat.members?.length > 0)
-        .map((chat: any) => ({
-          roomId: chat._id,
-          user: chat.members[0],
-          allMembers: chat.members,
-          unreadCount: chat.unreadCount,
-          hasUnread: chat.hasUnread,
-          type: chat.type,
-          name: chat.name,
-          lastMessage: chat.lastMessage,
-          lastMessageTime: chat.lastMessageTime,
-        }));
+    if (chats) setUsersInChat(toChatList(chats));
+  }, [chats]);
 
-      setUsersInChat(list);
-    }
-  }, [chatsList]);
-
-  const removeUserFromChat = (_id: string) => {
-    setUsersInChat((prev) => prev.filter((u) => u.user._id !== _id));
-  };
-
-  const clearUsers = () => {
-    setUsersInChat([]);
-  };
-
-  return (
-    <UsersInChatContext.Provider
-      value={{
-        usersInChat,
-        setUsersInChat,
-        activeChat,
-        setActiveChat,
-        onlineUsers,
-        setOnlineUsers,
-        isLoadingChats: isPending,
-        isChatListError: isError && !chatsList,
-        removeUserFromChat,
-        clearUsers,
-      }}
-    >
-      {children}
-    </UsersInChatContext.Provider>
+  const value = useMemo(
+    () => ({
+      usersInChat,
+      activeChat,
+      setActiveChat,
+      onlineUsers,
+      setOnlineUsers,
+      isLoadingChats: isPending,
+      isChatListError: isError && !chats,
+    }),
+    [usersInChat, activeChat, onlineUsers, isPending, isError, chats],
   );
+
+  return <UsersInChatContext.Provider value={value}>{children}</UsersInChatContext.Provider>;
 };
 
 export const useUsersInChat = () => {
   const ctx = useContext(UsersInChatContext);
-  if (!ctx)
-    throw new Error("useUsersInChat must be used inside UsersInChatProvider");
+  if (!ctx) throw new Error("useUsersInChat must be used inside UsersInChatProvider");
   return ctx;
 };

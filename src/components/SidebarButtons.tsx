@@ -1,21 +1,10 @@
 import React, { useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { endpoints } from "../constant/constant";
+import { getProjectNames } from "../services/project-service";
 import { useLoader } from "../contexts/GlobalLoaderContext";
 import { optionsForContextBox } from "../constant/option_config";
-import api from "../utils/axios";
-
-interface Project {
-  projects: { _id: string; name: string }[];
-  assignedProjects: { _id: string; name: string }[];
-}
-
-// Fetch projects function with proper typing
-const fetchProjects = async (): Promise<Project> => {
-  const { data } = await api.get<Project>(endpoints.getAllProjectNames);
-  return data;
-};
+import { errorMessage } from "../utils/error-message";
 
 /* ============================================================
    Reusable Skeleton Components
@@ -68,12 +57,12 @@ const SidebarButtons: React.FC = () => {
     isLoading,
     isError,
     error,
-  } = useQuery<Project, Error>({
+  } = useQuery({
     queryKey: ["projects"],
     queryFn: async () => {
       showLoader();
       try {
-        const data = await fetchProjects();
+        const data = await getProjectNames();
         return data;
       } finally {
         hideLoader();
@@ -142,7 +131,7 @@ const SidebarButtons: React.FC = () => {
       {/* ================= Error State ================= */}
       {isError && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-3 py-2 md:px-4 md:py-2 w-full text-left rounded text-sm">
-          {error?.message || "Failed to load projects"}
+          {errorMessage(error, "Failed to load projects")}
         </div>
       )}
 

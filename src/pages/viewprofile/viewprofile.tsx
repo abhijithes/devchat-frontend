@@ -1,41 +1,10 @@
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { endpoints } from "../../constant/constant";
+import { getPublicProfile } from "../../services/user-service";
 import avatar from "../../assets/avatar.jpg";
 import ProfileFullView from "../../components/view-profile-picture-component/ProfileFullView";
 import { useEffect, useState } from "react";
 import { useLoader } from "../../contexts/GlobalLoaderContext";
-
-interface UserType {
-    _id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    profilePicture?: string;
-    about?: string;
-    createdAt: Date;
-    location?: string;
-    socials?: any[];
-    pinnedProjects: {
-        project: {
-            _id?: string;
-            name?: string;
-            description?: string;
-            updatedAt?: string;
-        };
-        role: string;
-        _id?: string;
-    }[];
-}
-
-// Fetch user profile function
-const fetchUserProfile = async (id: string): Promise<UserType> => {
-    const res = await fetch(endpoints.fetchPublicProfile(id), {
-        headers: { authorization: `Bearer ${localStorage.getItem("token") || ""}` },
-    });
-    if (!res.ok) throw new Error("Failed to fetch user profile");
-    return res.json();
-};
 
 export default function ViewProfile() {
     const { id } = useParams<{ id: string }>();
@@ -46,10 +15,9 @@ export default function ViewProfile() {
         data: user,
         isLoading: isLoadingUser,
         isError: isErrorUser,
-        error: userError,
-    } = useQuery<UserType, Error>({
+    } = useQuery({
         queryKey: ["user", id],
-        queryFn: () => fetchUserProfile(id!),
+        queryFn: () => getPublicProfile(id!),
         enabled: !!id,
     });
 
@@ -74,7 +42,7 @@ export default function ViewProfile() {
     if (isErrorUser) {
         return (
             <div className="flex justify-center items-center min-h-64">
-                <div className="text-lg text-red-600">Error: {userError?.message || "Failed to load profile"}</div>
+                <div className="text-lg text-red-600">Error: Failed to fetch user profile</div>
             </div>
         );
     }

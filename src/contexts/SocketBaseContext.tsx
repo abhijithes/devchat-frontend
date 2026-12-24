@@ -1,49 +1,28 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import { io, type Socket } from "socket.io-client";
-import { endpoints, socket_url } from "../constant/constant";
-import { useSnackBar } from "../components/snack-bar/snack-bar-context";
-import axios from "axios";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  NotifationSoundOne,
-  NotificationSounds,
-} from "../constant/audio-files";
-import { getUserPublicInfo } from "../utils/token";
-import { useUsersInChat } from "./chatListContext";
+import { io, type Socket } from "socket.io-client";
+import { useSnackBar } from "../components/snack-bar/snack-bar-context";
+import { NotificationSounds } from "../constant/audio-files";
+import { socket_url } from "../constant/constant";
+import { getNotifications } from "../services/notification-service";
+import type { Notification } from "../types/notification";
 import { throttle } from "../utils/optimize_functions";
-
-interface Notification {
-  _id: string;
-  message: string;
-  read: boolean;
-  senderId: {
-    _id: string;
-    email: string;
-    profilePicture: string;
-  };
-  navigationPath: string;
-  timeStamp: string;
-}
+import { getToken, getUserPublicInfo } from "../utils/token";
+import { useUsersInChat } from "./chatListContext";
 
 interface SocketContextType {
   socket: Socket;
   notifications: Notification[];
-  setNotifications: React.Dispatch<React.SetStateAction<Notification[]>>;
-  read: boolean;
-  setRead: React.Dispatch<React.SetStateAction<boolean>>;
   isLoading: boolean;
 }
 
-const SocketBaseContext = createContext<SocketContextType | undefined>(
-  undefined
-);
+interface NotificationEvent {
+  data: Notification;
+  slug: string;
+  navigationPath: string;
+}
+
+const SocketBaseContext = createContext<SocketContextType | undefined>(undefined);
 
 // Disable auto-connect until token attached
 const socket: Socket = io(socket_url, {
@@ -51,44 +30,26 @@ const socket: Socket = io(socket_url, {
   autoConnect: false,
 });
 
+/** The sound chosen in the settings, or nothing for "Silent". */
+const chosenSound = () => {
+  const saved = localStorage.getItem("DEV_CHATS_NOTI_SOUND");
+  const chosen = NotificationSounds.find(({ audioId }) => saved !== null && audioId === Number(saved));
+  const { src } = chosen ?? NotificationSounds[0];
+  return src ? new Audio(src) : null;
+};
+
 const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [read, setRead] = useState(false);
   const { showSnackBar } = useSnackBar();
   const queryClient = useQueryClient();
-  const user = getUserPublicInfo();
-  const audioRef = useRef(new Audio(NotifationSoundOne));
-
   const { activeChat, setOnlineUsers } = useUsersInChat();
   const openRoomRef = useRef<string | null>(null);
   const wasConnectedRef = useRef(false);
 
-  const playAudio = () => {
-    audioRef.current.currentTime = 0;
-    audioRef.current.play().catch(() => {});
-  };
-
-  const fetchNotifications = async (): Promise<Notification[]> => {
-    try {
-      const res = await axios.get(
-        `${endpoints.getNotifications}/?readFilter=${read}`,
-        {
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
-          },
-        }
-      );
-      return res.data.notifications || [];
-    } catch (err) {
-      console.error("Error fetching notifications:", err);
-      return [];
-    }
-  };
-
   const { data, isFetching } = useQuery({
     queryKey: ["notifications"],
-    queryFn: fetchNotifications,
+    queryFn: getNotifications,
+    enabled: !!getToken(),
     gcTime: 0,
   });
 
@@ -96,27 +57,16 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
     if (data) setNotifications(data);
   }, [data]);
 
-  // SOCKET SETUP
+  // Runs once: everything it names stays the same for as long as the app is open.
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    const soundId = localStorage.getItem("DEV_CHATS_NOTI_SOUND");
+    const sound = chosenSound();
+    const reloadChatList = throttle(() => queryClient.invalidateQueries({ queryKey: ["chatList"] }), 3000);
 
-    // Pick correct sound file
-    audioRef.current = new Audio(
-      NotificationSounds.find((x) => x.audioId === Number(soundId))?.src ??
-        NotificationSounds[0].src
-    );
-
-    if (token) {
-      socket.auth = { token };
-      socket.connect();
-    }
-
-    // ---- SOCKET LISTENERS ----
     // Also runs after every lost connection. The server then knows nothing about
     // the chat that is open here, and nothing that was sent meanwhile arrived.
     const onConnect = () => {
-      if (user) socket.emit("register", user.id);
+      const userId = getUserPublicInfo()?.id;
+      if (userId) socket.emit("register", userId);
 
       if (wasConnectedRef.current) {
         if (openRoomRef.current) socket.emit("join_room", openRoomRef.current);
@@ -126,53 +76,39 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
       }
       wasConnectedRef.current = true;
     };
-    socket.on("connect", onConnect);
 
-    socket.on("online_users", (users: string[]) => {
-      setOnlineUsers?.(users);
-    });
-
-    socket.on(
-      "get_notification",
-      (payload: {
-        data: Notification;
-        slug: string;
-        navigationPath: string;
-      }) => {
-        setNotifications((prev) => [payload.data, ...prev]);
-        playAudio();
-
-        showSnackBar(
-          payload.slug,
-          "drop-notification",
-          4500,
-          {
-            _id: payload.data.senderId._id,
-            email: payload.data.senderId.email,
-            firstName: payload.data.senderId.email,
-            lastName: payload.data.senderId.email,
-            profilePicture: payload.data.senderId.profilePicture,
-          },
-          payload.navigationPath
-        );
-
-        if (payload.data.message.includes("task")) {
-          queryClient.invalidateQueries({ queryKey: ["taskDetails"] });
-        }
-
-        if (payload.data.message.includes("message")) {
-          throattleMessage();
-        }
+    const onNotification = ({ data, slug, navigationPath }: NotificationEvent) => {
+      setNotifications((prev) => [data, ...prev]);
+      if (sound) {
+        sound.currentTime = 0;
+        sound.play().catch(() => {
+          // Browsers can block sound until something was pressed.
+        });
       }
-    );
 
-    // Cleanup
+      const { _id, email, profilePicture } = data.senderId;
+      showSnackBar(slug, "drop-notification", 4500, { _id, email, firstName: email, lastName: email, profilePicture }, navigationPath);
+
+      if (data.message.includes("task")) queryClient.invalidateQueries({ queryKey: ["taskDetails"] });
+      if (data.message.includes("message")) reloadChatList();
+    };
+
+    socket.on("connect", onConnect);
+    socket.on("online_users", setOnlineUsers);
+    socket.on("get_notification", onNotification);
+
+    const token = getToken();
+    if (token) {
+      socket.auth = { token };
+      socket.connect();
+    }
+
     return () => {
       socket.off("connect", onConnect);
-      socket.off("get_notification");
-      socket.off("online_users");
+      socket.off("online_users", setOnlineUsers);
+      socket.off("get_notification", onNotification);
     };
-  }, []);
+  }, [queryClient, setOnlineUsers, showSnackBar]);
 
   // JOIN / LEAVE CHAT ROOMS
   useEffect(() => {
@@ -184,24 +120,8 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
     openRoomRef.current = newRoom;
   }, [activeChat?.roomId]);
 
-  const throattleMessage = throttle(() => {
-    queryClient.invalidateQueries({ queryKey: ["chatList"] });
-  }, 3000);
-
-  return (
-    <SocketBaseContext.Provider
-      value={{
-        socket,
-        notifications,
-        setNotifications,
-        read,
-        setRead,
-        isLoading: isFetching,
-      }}
-    >
-      {children}
-    </SocketBaseContext.Provider>
-  );
+  const value = useMemo(() => ({ socket, notifications, isLoading: isFetching }), [notifications, isFetching]);
+  return <SocketBaseContext.Provider value={value}>{children}</SocketBaseContext.Provider>;
 };
 
 const useSocket = () => {
@@ -210,4 +130,4 @@ const useSocket = () => {
   return ctx;
 };
 
-export { SocketBaseContext, SocketBaseProvider, useSocket };
+export { SocketBaseProvider, useSocket };

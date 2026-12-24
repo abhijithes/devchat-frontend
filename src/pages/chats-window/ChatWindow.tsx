@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUsersInChat } from "../../contexts/chatListContext";
 import UserIcon from "../../components/userIcon/usericon";
-import { getChats, UpdateMessage } from "../../services/chat-service";
+import { getCallLogsByRoom, getMessages, markAsRead, updateMessage } from "../../services/chat-service";
 import { LeftMessageSkeleton, RightMessageSkeleton } from "../../components/chats/MessageSkeletons";
 import { useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { useSocket } from "../../contexts/SocketBaseContext";
@@ -12,9 +12,8 @@ import type { Message } from "../../constant/messages.ts";
 import { MessageSounds } from "../../constant/audio-files.ts";
 import TypingIndicator from "../../components/chat-window/TypingIndicator.tsx";
 import { DropUpMenu } from "../../components/chat-window/drop-up.tsx";
-import { markAsRead } from "../../components/chats/services/chat-service.ts";
 import { useSnackBar } from "../../components/snack-bar/snack-bar-context.tsx";
-import { UploadFiles } from "../../services/upload-service.ts";
+import { uploadFiles } from "../../services/upload-service.ts";
 import { FilePreview } from "../../components/chat-window/filePreview.tsx";
 import GroupIcon from "../../components/userIcon/groupIcon.tsx";
 import { QuickSettings } from "../../components/chat-window/Quick-settings.tsx";
@@ -23,7 +22,6 @@ import Spinner from "../../components/loaders/Spinner";
 import VoiceRecorder from "../../components/chat-window/VoiceRecorder.tsx";
 import { useCall } from "../../contexts/CallContext";
 import { ChatLogMessage } from "../../components/call/ChatLogMessage";
-import { getCallLogsByRoom } from "../../services/chat-service";
 import { putMessage, useSendMessage } from "../../components/chat-window/useSendMessage";
 
 const ChatWindow = () => {
@@ -38,8 +36,8 @@ const ChatWindow = () => {
     const { socket } = useSocket();
     const { state: callState, startCall, latestCallLog } = useCall();
     const isCallActive = callState !== "idle" && callState !== "ended";
-    const receiveSoundRef = useRef(new Audio(MessageSounds[0]));
-    const sendSoundRef = useRef(new Audio(MessageSounds[1]));
+    const receiveSoundRef = useRef(new Audio(MessageSounds.received));
+    const sendSoundRef = useRef(new Audio(MessageSounds.sent));
     const [FilePreviews, setFilePreviews] = useState([]);
     const [isUserOnline, setIsUserOnline] = useState(false);
     const { showSnackBar } = useSnackBar();
@@ -55,10 +53,7 @@ const ChatWindow = () => {
     const { data, isLoading, isFetchingNextPage, fetchNextPage, hasNextPage } = useInfiniteQuery({
         queryKey: ["messages", activeChat?.roomId],
         queryFn: async ({ pageParam }) => {
-            const roomId = activeChat?.roomId;
-            if (!roomId) return [];
-            const response = await getChats(roomId, pageParam);
-            return response?.data || [];
+            return getMessages(activeChat.roomId, pageParam);
         },
         initialPageParam: null,
         getNextPageParam: (LastPage) => (LastPage.hasMore ? LastPage.nextCursor : undefined),
@@ -78,10 +73,7 @@ const ChatWindow = () => {
     } = useInfiniteQuery({
         queryKey: ["callLogs", activeChat?.roomId],
         queryFn: async ({ pageParam }) => {
-            const roomId = activeChat?.roomId;
-            if (!roomId) return { callLogs: [], nextCursor: null, hasMore: false };
-            const response = await getCallLogsByRoom(roomId, pageParam);
-            return response?.data || { callLogs: [], nextCursor: null, hasMore: false };
+            return getCallLogsByRoom(activeChat.roomId, pageParam);
         },
         initialPageParam: null,
         // The server before December 2026 sends a cursor without "_", which leads to the same calls again.
@@ -148,7 +140,7 @@ const ChatWindow = () => {
         }
     };
     const updateMutation = useMutation<any, any, { id: string; text: string; roomId: string }>({
-        mutationFn: UpdateMessage,
+        mutationFn: updateMessage,
 
         onMutate: async ({ id, text, roomId }) => {
             await queryClient.cancelQueries({
@@ -335,9 +327,9 @@ const ChatWindow = () => {
     };
 
     const fileuploudMutation = useMutation({
-        mutationFn: UploadFiles,
+        mutationFn: uploadFiles,
         onSuccess: (data) => {
-            const normalized = data.files.map((f) => ({
+            const normalized = data.map((f) => ({
                 ...f,
                 type: f.url.match(/\.(jpg|jpeg|png|webp|gif)$/i) ? "image" : "document",
             }));
@@ -381,9 +373,9 @@ const ChatWindow = () => {
             // Upload directly — bypass fileuploudMutation to avoid its onSuccess
             // overwriting type or conflicting with the per-call callback
             const file = new File([blob], `voice-${Date.now()}.webm`, { type: "audio/webm" });
-            const data = await UploadFiles([file]);
+            const data = await uploadFiles([file]);
 
-            const audioFile = data.files.map((f) => ({
+            const audioFile = data.map((f) => ({
                 ...f,
                 type: "audio" as const,
                 duration,

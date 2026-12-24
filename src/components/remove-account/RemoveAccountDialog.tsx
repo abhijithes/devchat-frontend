@@ -1,8 +1,8 @@
 import { GoogleLogin } from "@react-oauth/google";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import type { AxiosError } from "axios";
 import { useState, type FormEvent } from "react";
 import { getRemovalPlan, removeAccount } from "../../services/account-service";
+import { errorMessage } from "../../utils/error-message";
 import { logout } from "../../utils/logout";
 import DialogueBox from "../dailogue-box/dialogueBox";
 import Spinner from "../loaders/Spinner";
@@ -26,7 +26,6 @@ const RemoveAccountDialog = ({ onClose }: { onClose: () => void }) => {
         mutationFn: removeAccount,
         onSuccess: () => logout(),
     });
-    const failure = (removal.error as AxiosError<{ message?: string }> | null)?.response?.data?.message;
     const isRemoving = removal.isPending || removal.isSuccess;
 
     const handleSubmit = (event: FormEvent) => {
@@ -94,7 +93,7 @@ const RemoveAccountDialog = ({ onClose }: { onClose: () => void }) => {
 
                     {removal.isError && (
                         <p role="alert" className="text-red-600">
-                            {failure ?? "Your account couldn't be removed. Please try again."}
+                            {errorMessage(removal.error, "Your account couldn't be removed. Please try again.")}
                         </p>
                     )}
 

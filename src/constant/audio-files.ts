@@ -6,22 +6,14 @@ import MessageSentAudio from "../assets/message-sounds/MessageSent.mp3";
 import CallRingtone from "../assets/call-sounds/call_ringtone.mp3";
 import CallWaitingTone from "../assets/call-sounds/call_waiting.mp3";
 
-
-const NotificationSounds = [
-  { name: "Default", audioId: 1001, audio: true, src: NotifationSoundOne },
-  { name: "Chime", audioId: 1002, audio: true, src: NotifationSoundTwo },
-  { name: "Pop", audioId: 1003, audio: true, src: NotifationSoundThree },
-  { name: "Slient", audioId: 0, audio: false },
+/** What the settings offer. The first one is used until someone chooses. */
+export const NotificationSounds: { name: string; audioId: number; src?: string }[] = [
+  { name: "Default", audioId: 1001, src: NotifationSoundOne },
+  { name: "Chime", audioId: 1002, src: NotifationSoundTwo },
+  { name: "Pop", audioId: 1003, src: NotifationSoundThree },
+  { name: "Slient", audioId: 0 },
 ];
 
-const MessageSounds = [MessageRecieveAuidio, MessageSentAudio]
+export const MessageSounds = { received: MessageRecieveAuidio, sent: MessageSentAudio };
 
-export {
-  NotifationSoundOne,
-  NotifationSoundTwo,
-  NotifationSoundThree,
-  NotificationSounds,
-  MessageSounds,
-  CallRingtone,
-  CallWaitingTone,
-};
+export { CallRingtone, CallWaitingTone };

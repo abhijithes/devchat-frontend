@@ -1,4 +1,5 @@
-import { api_url } from "../constant/constant";
+import { endpoints } from "../constant/constant";
+import api from "./axios";
 
 const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY || "";
 
@@ -57,7 +58,7 @@ export async function requestPermission(): Promise<NotificationPermission> {
 /**
  * Subscribe to push notifications and save the subscription to the backend
  */
-export async function subscribeToPush(token: string): Promise<boolean> {
+export async function subscribeToPush(): Promise<boolean> {
     if (!VAPID_PUBLIC_KEY) {
         console.warn("[Push] VAPID public key not configured");
         return false;
@@ -75,19 +76,8 @@ export async function subscribeToPush(token: string): Promise<boolean> {
             });
         }
 
-        const response = await fetch(`${api_url}/users/push/subscribe`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify(subscription),
-        });
-
-        if (response.ok) {
-            return true;
-        }
-        return false;
+        await api.post(endpoints.subscribeToPush, subscription);
+        return true;
     } catch (error) {
         console.error("[Push] subscribeToPush failed:", error);
         return false;
@@ -95,7 +85,7 @@ export async function subscribeToPush(token: string): Promise<boolean> {
 }
 
 /**
- * Unsubscribe from push notifications
+ * Unsubscribe from push notifications. Logging out has removed the token already, so it comes as an argument.
  */
 export async function unsubscribeFromPush(token: string): Promise<boolean> {
     try {
@@ -110,14 +100,7 @@ export async function unsubscribeFromPush(token: string): Promise<boolean> {
         const endpoint = subscription.endpoint;
         await subscription.unsubscribe();
 
-        await fetch(`${api_url}/users/push/unsubscribe`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ endpoint }),
-        });
+        await api.post(endpoints.unsubscribeFromPush, { endpoint }, { headers: { Authorization: `Bearer ${token}` } });
 
         return true;
     } catch (error) {

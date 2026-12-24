@@ -1,48 +1,9 @@
 import { Search } from "lucide-react";
 import DialogueBox from "../dailogue-box/dialogueBox";
 import { useEffect, useState } from "react";
-import { endpoints } from "../../constant/constant";
-import axios from "axios";
+import { savePins } from "../../services/user-service";
+import type { Profile } from "../../types/user";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
-
-interface UserType {
-    _id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    profilePicture?: string;
-    about?: string;
-    createdAt: string;
-    updatedAt: string;
-    pinnedProjects: [
-        {
-            project: {
-                _id: String;
-                updatedAt: String;
-                name: String;
-                description: String;
-            };
-            role: String;
-            _id: String;
-        }
-    ];
-    createdProjects: [
-        {
-            _id: String;
-            updatedAt: String;
-            name: String;
-            description: String;
-        }
-    ];
-    assignedProjects: [
-        {
-            _id: String;
-            updatedAt: String;
-            name: String;
-            description: String;
-        }
-    ];
-}
 
 export const SearchProjects = ({
     setShowPinProjects,
@@ -50,12 +11,12 @@ export const SearchProjects = ({
     refetch,
 }: {
     setShowPinProjects;
-    user: UserType;
+    user: Profile;
     refetch: () => void;
 }) => {
     const [allprojects, setAllProjects] = useState([]);
     const [filteredProjects, setFilteredProjects] = useState([]);
-    const showSnackBar = useSnackBar();
+    const { showSnackBar } = useSnackBar();
 
     useEffect(() => {
         const project = [...user.createdProjects, ...user.assignedProjects];
@@ -110,21 +71,10 @@ export const SearchProjects = ({
                     return { project: project.project._id, role: "member" };
                 }
             });
-            const res = await axios.put(
-                endpoints.updatePinnedProj(user._id),
-                {
-                    projects: body,
-                },
-                {
-                    headers: {
-                        Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                    },
-                }
-            );
+            await savePins(user._id, body);
             await refetch();
             setShowPinProjects(false);
-            showSnackBar.showSnackBar("Pinned projects updated successfully", "success", 3000);
-            return res.data;
+            showSnackBar("Pinned projects updated successfully", "success", 3000);
         } catch (err) {
             console.error(err);
         }

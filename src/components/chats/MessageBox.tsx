@@ -8,8 +8,7 @@ import ReadMore from "./ReadMore";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 import DeleteConfirmation from "../Conformation/DeleteConformation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import api from "../../utils/axios";
-import { endpoints } from "../../constant/constant";
+import { deleteMessage } from "../../services/chat-service";
 import { useSocket } from "../../contexts/SocketBaseContext";
 import { Done, DoneAll } from "@mui/icons-material";
 import AttachmentBox from "./AttachmentBox";
@@ -25,11 +24,6 @@ interface MessageBoxProbs {
     onDiscard?: (msg: Message) => void;
     showAvatar?: boolean;
 }
-
-const DeleteMessage = async (id) => {
-    const data = await api.delete(endpoints.deleteMessage(id));
-    return data;
-};
 
 const MessageBox: React.FC<MessageBoxProbs> = ({
     message,
@@ -62,7 +56,7 @@ const MessageBox: React.FC<MessageBoxProbs> = ({
         setIsAiDialogOpen(false);
     };
     const deleteMessageMutation = useMutation<any, any, { messageId: string; roomId: string }>({
-        mutationFn: ({ messageId }) => DeleteMessage(messageId),
+        mutationFn: ({ messageId }) => deleteMessage(messageId),
 
         onMutate: async ({ messageId, roomId }) => {
             await queryClient.cancelQueries({
@@ -170,7 +164,7 @@ const MessageBox: React.FC<MessageBoxProbs> = ({
                 </div>
                 {message.state === "failed" && (
                     <div role="alert" className="mt-1 text-xs text-right text-red-600">
-                        {message.failure ?? "This message wasn't sent."}
+                        {message.failure}
                         <button type="button" onClick={() => onRetry(message)} className="ml-3 font-semibold underline">
                             Try again
                         </button>

@@ -1,11 +1,12 @@
-import { useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { Message } from "../../constant/messages";
 import { useSocket } from "../../contexts/SocketBaseContext";
 import { sendMessage } from "../../services/chat-service";
+import type { MessagePages } from "../../types/chat";
+import { errorMessage } from "../../utils/error-message";
 import { getUserPublicInfo } from "../../utils/token";
 
 type NewMessage = Pick<Message, "roomId" | "text" | "files" | "messageType">;
-type MessagePages = InfiniteData<{ messages: Message[] }>;
 
 // Messages on their way are kept apart from the loaded ones, because loading
 // those again would drop everything the server doesn't have yet.
@@ -49,9 +50,9 @@ export const useSendMessage = (roomId: string | undefined, onSent: () => void) =
     const deliver = async (message: Message) => {
         const { clientId, text, files, messageType } = message;
         try {
-            const { data } = await sendMessage({ clientId, roomId: message.roomId, text, files, messageType });
-            if (data.data) {
-                putMessage(queryClient, data.data);
+            const saved = await sendMessage({ clientId, roomId: message.roomId, text, files, messageType });
+            if (saved) {
+                putMessage(queryClient, saved);
             } else {
                 // The server before December 2026 doesn't return the message, and leaves it to
                 // the app to tell the others. Remove this once the new one is live.
@@ -61,7 +62,7 @@ export const useSendMessage = (roomId: string | undefined, onSent: () => void) =
             discard(message);
             onSent();
         } catch (error) {
-            const reason = error.response?.data?.message;
+            const reason = errorMessage(error, "This message wasn't sent.");
             change(message, (old) =>
                 old.map((item) => (item._id === message._id ? { ...item, state: "failed", failure: reason } : item))
             );

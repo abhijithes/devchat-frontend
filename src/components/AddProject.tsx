@@ -1,31 +1,18 @@
 import React, { useState, useEffect } from "react";
 import { X } from "lucide-react";
 import TextSnippetOutlinedIcon from "@mui/icons-material/TextSnippetOutlined";
-import { endpoints } from "../constant/constant";
-import axios from "axios";
 import { useLoader } from "../contexts/GlobalLoaderContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getToken } from "../utils/token";
+import { createProject, updateProject } from "../services/project-service";
+import { toDocument, uploadFiles } from "../services/upload-service";
+import { searchUsers } from "../services/user-service";
+import type { NewProject, ProjectChanges, StoredDocument } from "../types/project";
+import { errorMessage } from "../utils/error-message";
 import { useSnackBar } from "../components/snack-bar/snack-bar-context";
-import api from "../utils/axios";
 
 interface User {
     _id: string;
     email: string;
-}
-
-interface UploadedDocument {
-    fileName: string;
-    originalName: string;
-    fileUrl: string;
-}
-
-interface ProjectData {
-    name: string;
-    expectedDays: number;
-    assignedUsers: string[];
-    description: string;
-    documents: UploadedDocument[];
 }
 
 interface AddProjectProps {
@@ -46,7 +33,7 @@ const AddProject: React.FC<AddProjectProps> = ({ onClose, initialData }) => {
     const [selectedUsers, setSelectedUsers] = useState<User[]>([]);
     const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
     const [previews, setPreviews] = useState<string[]>([]);
-    const { showLoader, hideLoader }: any = useLoader();
+    const { showLoader, hideLoader } = useLoader();
     const queryClient = useQueryClient();
     const { showSnackBar } = useSnackBar();
     const { id } = JSON.parse(localStorage.getItem("DEV_CHATX_USER_URD"));
@@ -63,9 +50,7 @@ const AddProject: React.FC<AddProjectProps> = ({ onClose, initialData }) => {
         queryFn: async () => {
             if (!searchTerm.trim()) return [];
 
-            const { data } = await api.get<User[]>(
-                `${endpoints.searchUser}/${id}?search=${encodeURIComponent(searchTerm)}`
-            );
+            const data: User[] = await searchUsers(id, searchTerm);
 
             // Filter out already selected users and invalid data
             return data
@@ -91,21 +76,7 @@ const AddProject: React.FC<AddProjectProps> = ({ onClose, initialData }) => {
     // File upload mutation
     const fileUploadMutation = useMutation({
         mutationFn: async (files: File[]) => {
-            const formData = new FormData();
-            files.forEach((file) => formData.append("files", file));
-
-            const response = await axios.post(endpoints.upload, formData, {
-                headers: {
-                    "Content-Type": "multipart/form-data",
-                    Authorization: `Bearer ${getToken()}`,
-                },
-            });
-
-            return response.data.files.map((file: { url: string; public_id: string }, index: number) => ({
-                fileName: file.public_id,
-                originalName: files[index]?.name || file.public_id,
-                fileUrl: file.url,
-            })) as UploadedDocument[];
+            return (await uploadFiles(files)).map(toDocument);
         },
         onError: (error) => {
             console.error("File upload error:", error);
@@ -115,19 +86,9 @@ const AddProject: React.FC<AddProjectProps> = ({ onClose, initialData }) => {
 
     // Project creation mutation
     const createProjectMutation = useMutation({
-        mutationFn: async (projectData: ProjectData) => {
+        mutationFn: async (projectData: NewProject) => {
             showLoader();
-            const response = await fetch(endpoints.createProject, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                },
-                body: JSON.stringify(projectData),
-            });
-
-            if (!response.ok) throw new Error("Failed to create project");
-            return await response.json();
+            await createProject(projectData);
         },
         onSuccess: () => {
             showSnackBar("Project created successfully", "success", 3000);
@@ -148,17 +109,11 @@ const AddProject: React.FC<AddProjectProps> = ({ onClose, initialData }) => {
         },
     });
 
-    const updateProject = useMutation({
-        mutationFn: async (projectData: { projectName; expectedDays; projectDescription }) => {
+    const projectUpdate = useMutation({
+        mutationFn: async (projectData: ProjectChanges) => {
             showLoader();
 
-            const response = await api.put(`${endpoints.updateProject(initialData.projectId)}`, {
-                name: projectData.projectName,
-                expectedDays: projectData.expectedDays,
-                description: projectData.projectDescription,
-            });
-            if (response.status < 200 || response.status >= 300) throw new Error("Failed to update project");
-            return response.data;
+            await updateProject(initialData.projectId, projectData);
         },
         onSuccess: () => {
             showSnackBar("Project updated successfully", "success", 3000);
@@ -185,7 +140,7 @@ const AddProject: React.FC<AddProjectProps> = ({ onClose, initialData }) => {
         if (selectedUsers.length === 0) return alert("Select at least one user");
 
         try {
-            let uploadedDocuments: UploadedDocument[] = [];
+            let uploadedDocuments: StoredDocument[] = [];
 
             // Upload files first if any
             if (selectedFiles.length > 0) {
@@ -193,7 +148,7 @@ const AddProject: React.FC<AddProjectProps> = ({ onClose, initialData }) => {
             }
 
             // Create project with uploaded documents
-            const newProject: ProjectData = {
+            const newProject: NewProject = {
                 name: projectName,
                 expectedDays: Number(expectedDays),
                 assignedUsers: selectedUsers.map((u) => u._id),
@@ -288,7 +243,10 @@ const AddProject: React.FC<AddProjectProps> = ({ onClose, initialData }) => {
                 {/* Error Messages */}
                 {(fileUploadMutation.isError || createProjectMutation.isError) && (
                     <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded text-red-800 text-sm">
-                        {fileUploadMutation.error?.message || createProjectMutation.error?.message}
+                        {errorMessage(
+                            fileUploadMutation.error ?? createProjectMutation.error,
+                            fileUploadMutation.isError ? "Upload failed" : "Failed to create project",
+                        )}
                     </div>
                 )}
 
@@ -493,7 +451,7 @@ const AddProject: React.FC<AddProjectProps> = ({ onClose, initialData }) => {
                 <button
                     onClick={() => {
                         if (initialData) {
-                            updateProject.mutate({ projectName, expectedDays, projectDescription });
+                            projectUpdate.mutate({ name: projectName, expectedDays, description: projectDescription });
                         } else {
                             handleSubmit();
                         }

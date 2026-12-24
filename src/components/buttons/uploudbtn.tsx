@@ -1,30 +1,21 @@
 import React, { useState, useRef } from "react";
-import { endpoints } from "../../constant/constant";
+import { addProjectDocuments } from "../../services/project-service";
+import { addTaskDocuments } from "../../services/task-service";
+import { toDocument, uploadFiles, type UploadedFile } from "../../services/upload-service";
 import { X, FileUp, Upload } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { errorMessage } from "../../utils/error-message";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 
 interface UploadButtonProps {
-    onUploadComplete: (file: UploadedFile | UploadedFile[]) => void;
-    type?: "project" | "ticket" | "";
+    /** Called for each file, once all of them are saved. */
+    onUploadComplete: (file: UploadedFile) => void;
+    /** Without it, the files go to the project in the address. */
     ticketId?: string;
 }
 
-interface UploadedFile {
-    url: string;
-    public_id: string;
-    originalName?: string;
-}
-
-interface CloudinaryResponse {
-    files: UploadedFile[];
-    url?: string;
-    public_id?: string;
-    originalName?: string;
-}
-
-const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "project", ticketId }) => {
+const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, ticketId }) => {
     const { id } = useParams<{ id: string }>();
     const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
     const [previewUrls, setPreviewUrls] = useState<(string | null)[]>([]);
@@ -34,104 +25,18 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
     const queryClient = useQueryClient();
     const { showSnackBar } = useSnackBar();
 
-    // Mutation for uploading files to Cloudinary
-    const uploadToCloudinaryMutation = useMutation({
-        mutationFn: async (files: File[]) => {
-            const formData = new FormData();
-            files.forEach((file) => {
-                formData.append("files", file);
-            });
-
-            const response = await fetch(endpoints.upload, {
-                method: "POST",
-                body: formData,
-                headers: {
-                    authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                },
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.message || "Upload failed");
-            }
-
-            showSnackBar("Uploud success", "success", 3000);
-            return data as CloudinaryResponse;
-        },
-        onError: (error: Error) => {
-            console.error("Upload error:", error);
-            alert("File upload failed. Please try again.");
-        },
-    });
-
-    // Mutation for uploading file data to database
-    const uploadToDatabaseMutation = useMutation({
-        mutationFn: async (filedata: CloudinaryResponse) => {
-            const uploadedDocuments = filedata.files.map((file) => ({
-                fileName: file.public_id,
-                originalName: file.originalName,
-                fileUrl: file.url,
-            }));
-
-            const response = await fetch(
-                type === "project"
-                    ? endpoints.addDoc(id)
-                    : type === "ticket"
-                    ? endpoints.AddTaskDocument(ticketId)
-                    : "",
-                {
-                    method: "PATCH",
-                    body: JSON.stringify(uploadedDocuments),
-                    headers: {
-                        "content-type": "application/json",
-                        authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                    },
-                }
-            );
-
-            if (!response.ok) {
-                throw new Error("Failed to upload file to database");
-            }
-
-            const data = await response.json();
-            return data;
-        },
-        onSuccess: () => {
-            // Invalidate relevant queries if needed
-            queryClient.invalidateQueries({ queryKey: ["project", id] });
-        },
-    });
-
-    // Combined upload mutation
     const uploadMutation = useMutation({
         mutationFn: async (files: File[]) => {
-            // First upload to Cloudinary
-            const cloudinaryResponse = await uploadToCloudinaryMutation.mutateAsync(files);
-
-            // Then upload to database
-            await uploadToDatabaseMutation.mutateAsync(cloudinaryResponse);
-
-            return cloudinaryResponse;
+            const uploaded = await uploadFiles(files);
+            const documents = uploaded.map(toDocument);
+            if (ticketId) await addTaskDocuments(ticketId, documents);
+            else if (id) await addProjectDocuments(id, documents);
+            return uploaded;
         },
-        onSuccess: (data: CloudinaryResponse) => {
-            // Call the completion callback
-            if (Array.isArray(data.files)) {
-                data.files.forEach((file: UploadedFile) => {
-                    onUploadComplete({
-                        url: file.url,
-                        public_id: file.public_id,
-                        originalName: file.originalName,
-                    });
-                });
-            } else {
-                // Fallback if only one file
-                onUploadComplete({
-                    url: data.url!,
-                    public_id: data.public_id!,
-                    originalName: data.originalName,
-                });
-            }
+        onSuccess: (uploaded) => {
+            showSnackBar("Uploud success", "success", 3000);
+            queryClient.invalidateQueries({ queryKey: ["project", id] });
+            uploaded.forEach(onUploadComplete);
 
             // Reset UI and close popup
             setSelectedFiles([]);
@@ -288,7 +193,7 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
                             {/* Error message */}
                             {uploadMutation.isError && (
                                 <div className="mb-3 p-2 bg-red-50 border border-red-200 rounded text-sm text-red-800">
-                                    Upload failed: {uploadMutation.error?.message}
+                                    Upload failed: {errorMessage(uploadMutation.error, "please try again")}
                                 </div>
                             )}
 

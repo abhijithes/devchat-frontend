@@ -24,6 +24,7 @@ describe("the shared request helper", () => {
     it.each([
         ["opens the login page when the session has ended", "/chat", ["http://localhost:3000/login"]],
         ["stays where it is on the login page", "/login", undefined],
+        ["stays where it is on the start page", "/", undefined],
     ])("%s", async (_name, path, expected) => {
         const location = stubLocation(path);
         server.use(

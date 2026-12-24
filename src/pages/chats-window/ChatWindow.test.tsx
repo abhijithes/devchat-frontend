@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { me, renderApp, signIn } from "../../test/helpers";
 import { API, server } from "../../test/server";
 import { fakeSocket } from "../../test/socket";
-import type { ChatsListType } from "../../contexts/chatListContext";
+import type { ChatsListType } from "../../types/chat";
 
 // Loaded after signing in, because the chat requests read the token when their module loads.
 signIn();

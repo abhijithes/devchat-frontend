@@ -3,64 +3,25 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import UploadButton from "../../components/buttons/uploudbtn";
 import Usericon from "../../components/userIcon/usericon";
-import { endpoints } from "../../constant/constant";
 import ProjectDocuments from "../../components/projectDocuments/projectDocuments";
 import { useLoader } from "../../contexts/GlobalLoaderContext";
 import AddUser from "../../components/AddUser/adduser";
 import DialogueBox from "../../components/dailogue-box/dialogueBox";
+import { errorMessage } from "../../utils/error-message";
 import CheckUserRole from "../../components/check-user-role/CheckUserRole";
 import { ArrowRight, EllipsisVertical } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
 import { useSnackBar } from "../../components/snack-bar/snack-bar-context";
 import AddProject from "../../components/AddProject";
-import api from "../../utils/axios";
+import { deleteProject, getProject, getTaskPreview, removePerson, setProjectStatus } from "../../services/project-service";
+import { toDocument, type UploadedFile } from "../../services/upload-service";
 import DeleteConfirmation from "../../components/Conformation/DeleteConformation";
 
-interface AssignedUserType {
-    firstName: string;
-    email: string;
-    _id: string;
-    profilePicture?: string;
-}
-interface previewTasks {
-    _id: string;
-    name: string;
-    status: string;
-    priority: "urgent" | "required" | "completed";
-    taskId: string;
-}
-
-interface ProjectDocument {
-    _id?: string;
-    name: string;
-    description?: string;
-    status: "not-started" | "in-progress" | "completed";
-    expectedDays?: number;
-    createdBy?: string | null;
-    assignedUsersData?: AssignedUserType[];
-    managersData?: AssignedUserType[];
-    documents?: {
-        fileName: string;
-        originalName: string;
-        fileUrl: string;
-        _id?: String;
-    }[];
-    createdAt?: string;
-    updatedAt?: string;
-    userRole?: "member" | "manager" | "owner" | "admin";
-}
-
-interface UploadedFile {
-    url: string;
-    public_id: string;
-    originalName: string;
-}
 
 export const Viewproject = () => {
     const { id } = useParams<{ id: string }>();
     const queryClient = useQueryClient();
-    const { showLoader, hideLoader }: any = useLoader();
+    const { showLoader, hideLoader } = useLoader();
     const [showDialogue, setShowDialogue] = useState<"" | "delete" | "update" | "adduser">("");
     const [showoptions, setShowoptions] = useState<"" | "projectOptions" | "userOPtions">("");
     const [AddUserType, setAddUserType] = useState<"member" | "manager">("member");
@@ -80,18 +41,7 @@ export const Viewproject = () => {
 
             showLoader();
             try {
-                const res = await fetch(endpoints.getProjectById(id), {
-                    headers: {
-                        authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                    },
-                });
-
-                if (!res.ok) {
-                    throw new Error(`Failed to fetch project: ${res.statusText}`);
-                }
-
-                const data = await res.json();
-                return data as ProjectDocument;
+                return await getProject(id);
             } finally {
                 hideLoader();
             }
@@ -111,18 +61,7 @@ export const Viewproject = () => {
 
             showLoader();
             try {
-                const res = await fetch(endpoints.getTaskPreview(id), {
-                    headers: {
-                        authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                    },
-                });
-
-                if (!res.ok) {
-                    throw new Error(`Failed to fetch tasks: ${res.statusText}`);
-                }
-
-                const data = await res.json();
-                return data as previewTasks[];
+                return await getTaskPreview(id);
             } finally {
                 hideLoader();
             }
@@ -132,20 +71,7 @@ export const Viewproject = () => {
     });
 
     const handleRemoveMember = useMutation({
-        mutationFn: async (userId: String) => {
-            const response = await axios.patch(
-                endpoints.removeMember(project._id),
-                {
-                    userId: userId,
-                },
-                {
-                    headers: {
-                        Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                    },
-                }
-            );
-            return response.data;
-        },
+        mutationFn: (userId: string) => removePerson(project._id, "member", userId),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["project", id] });
             showSnackBar("Member deleted successfully!", "success", 3000);
@@ -156,20 +82,7 @@ export const Viewproject = () => {
     });
 
     const handleRemoveManager = useMutation({
-        mutationFn: async (userId: String) => {
-            const response = await axios.patch(
-                endpoints.removeManager(project._id),
-                {
-                    userId: userId,
-                },
-                {
-                    headers: {
-                        Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                    },
-                }
-            );
-            return response.data;
-        },
+        mutationFn: (userId: string) => removePerson(project._id, "manager", userId),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["project", id] });
             showSnackBar("Manager deleted successfully", "success", 3000);
@@ -184,11 +97,7 @@ export const Viewproject = () => {
 
         // Optimistically update the cache
         if (project && id) {
-            const newDocuments = filesArray.map((file) => ({
-                fileName: file.public_id,
-                originalName: file.originalName,
-                fileUrl: file.url,
-            }));
+            const newDocuments = filesArray.map(toDocument);
 
             const updatedProject = {
                 ...project,
@@ -201,11 +110,7 @@ export const Viewproject = () => {
     };
 
     const projectStatusUpdate = useMutation({
-        mutationFn: async () => {
-            await api.patch(endpoints.updateProjectStatus(project._id), {
-                status: !project.status,
-            });
-        },
+        mutationFn: () => setProjectStatus(project._id, !project.status),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["project", id] });
             showSnackBar("Project status updated successfully", "success", 3000);
@@ -216,10 +121,8 @@ export const Viewproject = () => {
         },
     });
 
-    const deleteProject = useMutation({
-        mutationFn: async () => {
-            await api.delete(endpoints.deleteProject(project._id));
-        },
+    const projectDeletion = useMutation({
+        mutationFn: () => deleteProject(project._id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["projects"] });
             showSnackBar("Project deleted successfully", "success", 3000);
@@ -237,7 +140,7 @@ export const Viewproject = () => {
         setShowDialogue("");
     };
     const deleteConfirmed = () => {
-        deleteProject.mutate();
+        projectDeletion.mutate();
         closeDeleteModel();
     };
     const handleNavigateToTasks = () => {
@@ -248,7 +151,7 @@ export const Viewproject = () => {
     if (error)
         return (
             <div className="flex justify-center items-center h-64 text-red-600">
-                Error: {error instanceof Error ? error.message : "Failed to load project"}
+                Error: {errorMessage(error, "Failed to load project")}
             </div>
         );
 
@@ -501,7 +404,7 @@ export const Viewproject = () => {
                             <div className="flex justify-center items-center h-32">Loading tasks...</div>
                         ) : tasksError ? (
                             <div className="text-red-600">
-                                Error: {tasksError instanceof Error ? tasksError.message : "Failed to load tasks"}
+                                Error: {errorMessage(tasksError, "Failed to load tasks")}
                             </div>
                         ) : tasksData && tasksData.length > 0 ? (
                             tasksData.map((task) => (

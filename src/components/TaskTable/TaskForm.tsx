@@ -1,24 +1,25 @@
 import { useState } from "react";
 import FindUser from "../find-users/FindUser";
-import type { Member, Task } from "./TaskTypes";
+import type { BaseUserInfo } from "../../constant/types";
+import type { Task, TaskInput } from "../../types/task";
 
-interface TaskForm {
-    onSubmit: (taskData) => void;
+interface TaskFormProps {
+    onSubmit: (task: TaskInput) => void;
     onClose: () => void;
     initialData?: Task;
-    members: Member[];
+    members: BaseUserInfo[];
     isLoading?: boolean;
 }
 
-export const TaskForm: React.FC<TaskForm> = ({ onSubmit, onClose, initialData, members, isLoading }) => {
+export const TaskForm: React.FC<TaskFormProps> = ({ onSubmit, onClose, initialData, members, isLoading }) => {
     const [task, setTask] = useState({
         taskId: initialData?.taskId ? initialData?.taskId : "",
         name: initialData?.name ? initialData?.name : "",
         priority: initialData?.priority ? initialData?.priority : "required",
         status: initialData?.status ? initialData?.status : "not-started",
         assignee: {
-            _id: initialData?.assignee._id ?? "",
-            email: initialData?.assignee.email ?? "",
+            _id: initialData?.assignee?._id ?? "",
+            email: initialData?.assignee?.email ?? "",
         },
         dueDate: initialData?.dueDate
             ? new Date(initialData.dueDate).toISOString().split("T")[0]

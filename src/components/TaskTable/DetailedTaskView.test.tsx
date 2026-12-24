@@ -58,7 +58,7 @@ describe("comments on a task", () => {
         await userEvent.click(await screen.findByRole("button", { name: "New" }));
         await userEvent.type(field(), "Third");
         await userEvent.click(screen.getByRole("button", { name: "Post" }));
-        await screen.findByText("Server error");
+        await screen.findByText("Failed to add comment");
         expect(field().value).toBe("Third");
 
         works = true;

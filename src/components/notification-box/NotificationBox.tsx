@@ -1,7 +1,5 @@
 import { Check, CheckCheck, Dot, X } from "lucide-react";
 import { useSocket } from "../../contexts/SocketBaseContext";
-import axios from "axios";
-import { endpoints } from "../../constant/constant";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -10,7 +8,7 @@ import Spinner from "../loaders/Spinner";
 import UserIcon from "../userIcon/usericon";
 import { Delete } from "@mui/icons-material";
 import DeleteConfirmation from "../Conformation/DeleteConformation";
-import { deleteBulkNotifications } from "./notification-service";
+import { deleteNotification, deleteNotifications, markNotificationRead } from "../../services/notification-service";
 import { useNavigate } from "react-router-dom";
 import DvcCheckBox from "../buttons/CheckBox";
 import { appPath } from "../../utils/appPath";
@@ -74,50 +72,28 @@ const NotificationBox = ({ style, ref, opened, closeNotificationBox }: Notificat
         return "just now";
     }
 
-    const handleReadedNotification = (id) => {
+    /** Saves a change to the notifications and answers whether it worked. */
+    const change = async (request: Promise<void>, done: string, failed: string) => {
         setLoading(true);
-        axios
-            .patch(
-                endpoints.updateNotification(id),
-                {},
-                {
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${localStorage.getItem("token")}`,
-                    },
-                }
-            )
-            .then((_response) => {
-                queryClient.invalidateQueries({ queryKey: ["notifications"] });
-                setLoading(false);
-                showSnackBar("Notification marked as read", "success", 2500);
-            })
-            .catch((error) => {
-                setLoading(false);
-                console.error("Error marking notification as read:", error);
-                showSnackBar("Error occured", "error", 2500);
-            });
+        try {
+            await request;
+        } catch (error) {
+            console.error(failed, error);
+            showSnackBar(failed, "error", 2500);
+            return false;
+        } finally {
+            setLoading(false);
+        }
+        showSnackBar(done, "success", 2500);
+        queryClient.invalidateQueries({ queryKey: ["notifications"] });
+        return true;
     };
 
-    const handleDeleteNotification = (id) => {
-        setLoading(true);
-        axios
-            .delete(endpoints.deleteNotification(id), {
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${localStorage.getItem("token")}`,
-                },
-            })
-            .then((_response) => {
-                queryClient.invalidateQueries({ queryKey: ["notifications"] });
-                setLoading(false);
-                showSnackBar("Notification deleted", "success", 2500);
-            })
-            .catch((error) => {
-                console.error("Error deleting notification:", error);
-                showSnackBar("Delete operation failed", "error", 2500);
-            });
-    };
+    const handleReadedNotification = (id: string) =>
+        change(markNotificationRead(id), "Notification marked as read", "Error occured");
+
+    const handleDeleteNotification = (id: string) =>
+        change(deleteNotification(id), "Notification deleted", "Delete operation failed");
 
     const handleChangeOptions = (_options: NotificationOption, index: number) => {
         setActiveOptions(index);
@@ -133,15 +109,13 @@ const NotificationBox = ({ style, ref, opened, closeNotificationBox }: Notificat
     };
 
     const handleBulkDelete = async () => {
-        setLoading(true);
-        const res = await deleteBulkNotifications(selectedNotifications);
-        if (res.status === 200) {
-            setOpenConformation(false);
-            queryClient.invalidateQueries({ queryKey: ["notifications"] });
-            showSnackBar("Deleted selected notifications", "success", 2000);
-            setSelectedNotification([]);
-            setLoading(false);
-        }
+        const deleted = await change(
+            deleteNotifications(selectedNotifications),
+            "Deleted selected notifications",
+            "Delete operation failed",
+        );
+        setOpenConformation(false);
+        if (deleted) setSelectedNotification([]);
     };
 
     const selectAllNotitifications = () => {

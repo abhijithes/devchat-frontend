@@ -23,8 +23,7 @@ export function usePushSetup() {
         const setup = async () => {
             if (hasSubscribed || disposed) return;
 
-            const token = getToken();
-            if (!token) return;
+            if (!getToken()) return;
 
 
             // Stop polling once we have a token
@@ -35,7 +34,7 @@ export function usePushSetup() {
 
             // 2. Check existing permission
             if (Notification.permission === "granted") {
-                await subscribeToPush(token);
+                await subscribeToPush();
                 return;
             }
 
@@ -49,7 +48,7 @@ export function usePushSetup() {
             const permission = await requestPermission();
 
             if (permission === "granted" && !disposed) {
-                await subscribeToPush(token);
+                await subscribeToPush();
             }
         };
 

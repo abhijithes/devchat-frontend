@@ -1,24 +1,4 @@
 {
-  "src/components/AddProject.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/components/AddUser/adduser.tsx": {
-    "@typescript-eslint/no-wrapper-object-types": {
-      "count": 1
-    }
-  },
-  "src/components/SearchProjects/SearchProjects.tsx": {
-    "@typescript-eslint/no-wrapper-object-types": {
-      "count": 14
-    }
-  },
-  "src/components/TaskTable/DetailedTaskView.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "src/components/TaskTable/TaskForm.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -27,11 +7,6 @@
   "src/components/TaskTable/TaskTable.tsx": {
     "react-refresh/only-export-components": {
       "count": 1
-    }
-  },
-  "src/components/TaskTable/TaskTypes.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
     }
   },
   "src/components/chat-window/filePreview.tsx": {
@@ -88,24 +63,6 @@
     },
     "@typescript-eslint/no-unused-expressions": {
       "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    }
-  },
-  "src/components/notification-box/notification-service.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/components/pinnedprojects/pinnedprojects.tsx": {
-    "@typescript-eslint/no-wrapper-object-types": {
-      "count": 8
-    }
-  },
-  "src/components/projectDocuments/projectDocuments.tsx": {
-    "@typescript-eslint/no-wrapper-object-types": {
-      "count": 3
     }
   },
   "src/components/snack-bar/snack-bar-context.tsx": {
@@ -129,9 +86,6 @@
     }
   },
   "src/contexts/PersonalTasksContext.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
     "react-refresh/only-export-components": {
       "count": 1
     }
@@ -142,9 +96,6 @@
     }
   },
   "src/contexts/chatListContext.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
     "react-refresh/only-export-components": {
       "count": 1
     }
@@ -160,39 +111,8 @@
     }
   },
   "src/pages/userprofile/profile.tsx": {
-    "@typescript-eslint/no-wrapper-object-types": {
-      "count": 8
-    },
     "react-hooks/rules-of-hooks": {
       "count": 4
-    }
-  },
-  "src/pages/viewProject/viewproject.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-wrapper-object-types": {
-      "count": 3
-    }
-  },
-  "src/pages/viewprofile/viewprofile.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/services/chat-service.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
-  "src/utils/optimize_functions.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
-  "src/utils/token.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
     }
   }
 }

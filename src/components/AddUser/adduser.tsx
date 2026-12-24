@@ -1,6 +1,6 @@
 import { useState } from "react";
-import axios from "axios";
-import { endpoints } from "../../constant/constant";
+import { addPeople } from "../../services/project-service";
+import { searchUsers } from "../../services/user-service";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 interface User {
@@ -14,7 +14,7 @@ interface AddUserProps {
     projectid: string;
     usertype: "member" | "manager";
     currentMembers?: User[];
-    ownerId?: String;
+    ownerId?: string;
 }
 
 const colors = ["#FF5733", "#33FF57", "#3357FF", "#FF33A1", "#FFC733", "#33FFF5", "#B833FF", "#FF8333"];
@@ -49,18 +49,10 @@ export default function AddUser({ projectid, usertype, currentMembers = [], owne
             }
 
             // For member mode, use the original API search
-            const token = localStorage.getItem("token") || "";
-            const response = await axios.get(
-                `${endpoints.searchUser}/${ownerId}?search=${encodeURIComponent(searchTerm)}`,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                }
-            );
+            const found: User[] = await searchUsers(ownerId ?? "", searchTerm);
 
             // Filter out already selected users
-            return response.data.filter((u: User) => !selectedUsers.some((s) => s._id === u._id));
+            return found.filter((u: User) => !selectedUsers.some((s) => s._id === u._id));
         },
         enabled: false, // Manual triggering
         staleTime: 1000 * 60 * 5,
@@ -70,20 +62,7 @@ export default function AddUser({ projectid, usertype, currentMembers = [], owne
 
     // Add users mutation
     const addUsersMutation = useMutation({
-        mutationFn: async (userIds: string[]) => {
-            const response = await axios.patch(
-                usertype == "member" ? endpoints.addmember(projectid) : endpoints.addmanager(projectid),
-                {
-                    userIds,
-                },
-                {
-                    headers: {
-                        Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                    },
-                }
-            );
-            return response.data;
-        },
+        mutationFn: (userIds: string[]) => addPeople(projectid, usertype, userIds),
         onSuccess: () => {
             // Reset form
             setSelectedUsers([]);

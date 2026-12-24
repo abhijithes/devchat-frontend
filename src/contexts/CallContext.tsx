@@ -12,7 +12,8 @@ import api from "../utils/axios";
 import { endpoints } from "../constant/constant";
 import type { BaseUserInfo } from "../constant/types";
 import { useSocket } from "./SocketBaseContext";
-import { useUsersInChat, type ChatsListType } from "./chatListContext";
+import type { ChatsListType } from "../types/chat";
+import { useUsersInChat } from "./chatListContext";
 import { createCallLog } from "../services/chat-service";
 import { getUserPublicInfo } from "../utils/token";
 import type { CallRecord } from "../constant/messages";
@@ -60,7 +61,7 @@ interface CallContextType {
   toggleMute: () => void;
   clearError: () => void;
   /** The last call, once it is saved, so that an open chat can show it. */
-  latestCallLog: CallRecord | null;
+  latestCallLog: SavedCall | null;
 }
 
 /** Payloads as emitted by the backend socket layer. */
@@ -97,6 +98,8 @@ const FALLBACK_ICE_SERVERS: RTCIceServer[] = [
 
 // How long a call waits for a lost connection. Browsers often recover by themselves.
 const RECONNECT_MS = 10_000;
+
+type SavedCall = Pick<CallRecord, "roomId" | "callId">;
 
 /** How a call ended, for the call history. */
 type CallOutcome = Pick<CallRecord, "status" | "endedBy">;
@@ -180,7 +183,7 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
     chatsRef.current = usersInChat;
   }, [usersInChat]);
 
-  const [latestCallLog, setLatestCallLog] = useState<CallRecord | null>(null);
+  const [latestCallLog, setLatestCallLog] = useState<SavedCall | null>(null);
   const [isReconnecting, setIsReconnecting] = useState(false);
 
   const setPhase = useCallback((next: CallState) => {
@@ -253,7 +256,7 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
     const connectedAt = connectedAtRef.current;
 
     try {
-      const { data } = await createCallLog({
+      const saved = await createCallLog({
         roomId,
         callId,
         kind: kindRef.current,
@@ -266,7 +269,7 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
         endedAt,
         endedBy,
       });
-      setLatestCallLog(data.callLog);
+      setLatestCallLog(saved);
     } catch (err) {
       console.error("[CallLog] Failed to persist call log:", err);
     }

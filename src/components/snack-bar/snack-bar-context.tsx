@@ -1,34 +1,40 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
-import SnackBar, { type User } from "./SnackBar";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import type { BaseUserInfo } from "../../constant/types";
+import SnackBar, { type SnackType } from "./SnackBar";
 
-const SnackBarContext = createContext(undefined);
+type ShowSnackBar = (
+    message: string,
+    type: SnackType,
+    duration: number,
+    user?: BaseUserInfo,
+    navigationPath?: string,
+) => void;
+
+const SnackBarContext = createContext<{ showSnackBar: ShowSnackBar } | undefined>(undefined);
 
 interface SnackParams {
     message: string;
-    type: "success" | "error" | "info" | "drop-notification";
-    user?: User;
-    duration?: number;
+    type: SnackType;
+    user?: BaseUserInfo;
     navigationPath?: string;
 }
+
 const SnackBarContextProvider = ({ children }: { children: ReactNode }) => {
     const [snackContent, setSnackContent] = useState<SnackParams | null>(null);
+    const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-    const showSnackBar = (
-        message: string,
-        type: "success" | "error" | "info" | "drop-notification",
-        duration: number,
-        user?: User,
-        navigationPath?: string
-    ) => {
-        setSnackContent({ message, type, duration, user, navigationPath });
-        setTimeout(() => {
-            setSnackContent(null);
-        }, duration || 3000);
-    };
+    // Never changes, so effects can name it without running again.
+    const showSnackBar = useCallback<ShowSnackBar>((message, type, duration, user, navigationPath) => {
+        setSnackContent({ message, type, user, navigationPath });
+        // Without this, the time of the last message would also end this one.
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setSnackContent(null), duration || 3000);
+    }, []);
 
+    const value = useMemo(() => ({ showSnackBar }), [showSnackBar]);
     return (
-        <SnackBarContext.Provider value={{ showSnackBar }}>
-            {snackContent && <SnackBar {...snackContent} onClose={() => setSnackContent(null)} />}
+        <SnackBarContext.Provider value={value}>
+            {snackContent && <SnackBar {...snackContent} />}
             {children}
         </SnackBarContext.Provider>
     );
@@ -38,19 +44,6 @@ export default SnackBarContextProvider;
 
 export const useSnackBar = () => {
     const context = useContext(SnackBarContext);
-    if (context === undefined) {
-        throw new Error("useSnackBar must be used within a SnackBarContextProvider");
-    }
-    const {
-        showSnackBar,
-    }: {
-        showSnackBar: (
-            message: string,
-            type: "success" | "error" | "info" | "drop-notification",
-            duration: number,
-            user?: User,
-            navigationPath?: string
-        ) => void;
-    } = useContext(SnackBarContext);
-    return { showSnackBar };
+    if (!context) throw new Error("useSnackBar must be used within a SnackBarContextProvider");
+    return context;
 };

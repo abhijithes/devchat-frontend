@@ -1,76 +1,62 @@
-import axios from "axios";
 import { endpoints } from "../constant/constant";
+import type { CallRecord, Message } from "../constant/messages";
+import type { BaseUserInfo } from "../constant/types";
+import type { CallLogPage, MessagePage, ServerChat } from "../types/chat";
+import api from "../utils/axios";
 import { getUserPublicInfo } from "../utils/token";
-import { generalHeader } from "../components/TaskTable/services/task-detail-service";
-import type { CallRecord } from "../constant/messages";
+import { searchUsers } from "./user-service";
 
-// Api endpoints
-const getUserslist = async (searchTerm: string) => {
-    const ownerId = getUserPublicInfo()?.id || "";
+/** Everyone you could chat with whose name or email holds the text. */
+export const getUserslist = (searchTerm: string): Promise<BaseUserInfo[]> =>
+    searchUsers(getUserPublicInfo()?.id ?? "", searchTerm);
 
-    const response = await axios.get(
-        `${endpoints.searchUser}/${ownerId}?search=${encodeURIComponent(searchTerm)}`,
-        generalHeader
-    );
-    return response;
+/** Starts a chat, or finds the one that is already there. Answers its id. */
+export const openChats = async (recieverIds: string[], groupName?: string): Promise<string> => {
+    const { data } = await api.post<{ chatId: string }>(endpoints.createChat, { recieverIds, name: groupName });
+    return data.chatId;
 };
 
-const openChats = async (recieverIds: string[], groupName?: string | null) => {
-    const response = await axios.post(
-        endpoints.createChat,
-        {
-            recieverIds,
-            name: groupName,
-        },
-        generalHeader
-    );
-    return response;
+export const getChatsList = async (): Promise<ServerChat[]> => {
+    const { data } = await api.get<{ chats?: ServerChat[] }>(endpoints.getChatsList);
+    return data.chats ?? [];
 };
 
-const getChatsList = async () => {
-    const response = await axios.get(endpoints.getChatsList, generalHeader);
-    return response;
+type NewMessage = Pick<Message, "clientId" | "roomId" | "text" | "files" | "messageType">;
+
+/** Answers the saved message. The server before December 2026 doesn't send it back. */
+export const sendMessage = async (message: NewMessage): Promise<Message | undefined> => {
+    const { data } = await api.post<{ data?: Message }>(endpoints.sendMessage, message);
+    return data.data;
 };
 
-const sendMessage = async (messageData: any) => {
-    const response = await axios.post(endpoints.sendMessage, messageData, generalHeader);
-    return response;
+export const updateMessage = async ({ id, text }: { id: string; text: string }): Promise<void> => {
+    await api.patch(endpoints.updateMessage(id), { text });
 };
 
-const UpdateMessage = async (messageData: any) => {
-    const response = await axios.patch(
-        endpoints.updateMessage(messageData.id),
-        { text: messageData.text },
-        generalHeader
-    );
-    return response;
+export const deleteMessage = async (id: string): Promise<void> => {
+    await api.delete(endpoints.deleteMessage(id));
 };
 
-const getChats = async (roomId: string, cursor: string) => {
-    const response = await axios.get(endpoints.getChats(roomId, cursor), generalHeader);
-    return response;
+export const markAsRead = async (roomId: string): Promise<void> => {
+    await api.patch(endpoints.markAsRead, { roomId });
 };
 
-const createCallLog = async (payload: {
-    roomId: string;
-    callId: string;
-    kind: "audio" | "video";
+export const getMessages = async (roomId: string, cursor: string | null): Promise<MessagePage> => {
+    const { data } = await api.get<MessagePage>(endpoints.getChats(roomId, cursor));
+    return data;
+};
+
+type NewCallLog = Omit<CallRecord, "_id" | "callerId" | "peerId" | "createdAt" | "updatedAt"> & {
     callerId: string;
     peerId: string;
-    direction: "outgoing" | "incoming";
-    status: CallRecord["status"];
-    durationSec?: number;
-    startedAt: string | Date;
-    endedAt: string | Date;
-    endedBy?: "self" | "peer" | "timeout" | "system";
-}) => {
-    const response = await axios.post(endpoints.createCallLog, payload, generalHeader);
-    return response;
 };
 
-const getCallLogsByRoom = async (roomId: string, cursor?: string) => {
-    const response = await axios.get(endpoints.getCallLogsByRoom(roomId, cursor), generalHeader);
-    return response;
+export const createCallLog = async (call: NewCallLog): Promise<Pick<CallRecord, "roomId" | "callId">> => {
+    const { data } = await api.post<{ callLog: CallRecord }>(endpoints.createCallLog, call);
+    return data.callLog;
 };
 
-export { getUserslist, openChats, getChatsList, sendMessage, getChats, UpdateMessage, createCallLog, getCallLogsByRoom };
+export const getCallLogsByRoom = async (roomId: string, cursor: string | null): Promise<CallLogPage> => {
+    const { data } = await api.get<CallLogPage>(endpoints.getCallLogsByRoom(roomId, cursor));
+    return data;
+};

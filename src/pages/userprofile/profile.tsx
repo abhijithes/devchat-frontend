@@ -1,6 +1,8 @@
 import { useRef, useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { current_url, endpoints } from "../../constant/constant";
+import { uploadFiles } from "../../services/upload-service";
+import { getProfile, updateProfile } from "../../services/user-service";
+import type { Profile, ProfileChanges } from "../../types/user";
 import { jwtDecode } from "jwt-decode";
 import avatar from "../../assets/avatar.jpg";
 import { CircularProgress } from "@mui/material";
@@ -11,97 +13,7 @@ import { getUserPublicInfo, setUserPublicInfo } from "../../utils/token";
 import { Link } from "react-router-dom";
 import { ChevronsRight, X } from "lucide-react";
 
-interface UserType {
-    _id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    profilePicture?: string;
-    about?: string;
-    createdAt: string;
-    updatedAt: string;
-    location?: string;
-    socials?: Array<{ field: string; link: string }>;
-    pinnedProjects: [
-        {
-            project: {
-                _id: string;
-                updatedAt: string;
-                name: string;
-                description: string;
-            };
-            role: string;
-            _id: string;
-        }
-    ];
-    createdProjects: [
-        {
-            _id: String;
-            updatedAt: String;
-            name: String;
-            description: String;
-        }
-    ];
-    assignedProjects: [
-        {
-            _id: String;
-            updatedAt: String;
-            name: String;
-            description: String;
-        }
-    ];
-}
-
-interface UploadResponse {
-    files: Array<{ url: string }>;
-}
-
-interface JwtPayload {
-    id: string;
-}
-
-// Fetch user profile function
-const fetchUserProfile = async (id: string): Promise<UserType> => {
-    const res = await fetch(endpoints.getUserWithProjects(id), {
-        headers: {
-            authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-        },
-    });
-    if (!res.ok) throw new Error("Failed to fetch user profile");
-    return res.json();
-};
-
-// Update user profile function
-const updateUserProfile = async ({ id, userData }: { id: string; userData: Partial<UserType> }): Promise<UserType> => {
-    const res = await fetch(`${current_url}/users/update/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify(userData),
-        headers: {
-            "Content-Type": "application/json",
-            authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-        },
-    });
-    if (!res.ok) throw new Error("Failed to update profile");
-    return res.json();
-};
-
-// Upload file function
-const uploadFile = async (file: File): Promise<UploadResponse> => {
-    const formData = new FormData();
-    formData.append("files", file);
-
-    const res = await fetch(`${current_url}/upload`, {
-        method: "POST",
-        body: formData,
-        headers: {
-            authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-        },
-    });
-    if (!res.ok) throw new Error("Upload failed");
-    return res.json();
-};
-
-export default function Profile() {
+export default function ProfilePage() {
     const inputRef = useRef<HTMLInputElement>(null);
     const [preview, setPreview] = useState<string | null>(avatar);
     const [editableFields, setEditableFields] = useState({
@@ -121,7 +33,7 @@ export default function Profile() {
         return null;
     }
 
-    const decoded = jwtDecode(jwttoken) as JwtPayload;
+    const decoded = jwtDecode<{ id: string }>(jwttoken);
     const { id } = decoded;
 
     // TanStack Query for user profile
@@ -129,11 +41,10 @@ export default function Profile() {
         data: user,
         isLoading,
         isError,
-        error,
         refetch,
-    } = useQuery<UserType, Error>({
+    } = useQuery<Profile, Error>({
         queryKey: ["user", id],
-        queryFn: () => fetchUserProfile(id),
+        queryFn: () => getProfile(id),
         enabled: !!id,
         // The fields being edited are kept in this query, so loading it again would undo them.
         refetchOnWindowFocus: false,
@@ -141,11 +52,11 @@ export default function Profile() {
     });
 
     // Mutation for updating user profile
-    const updateProfileMutation = useMutation<UserType, Error, { id: string; userData: Partial<UserType> }>({
-        mutationFn: updateUserProfile,
+    const updateProfileMutation = useMutation<Profile, Error, { id: string; userData: ProfileChanges }>({
+        mutationFn: ({ id, userData }) => updateProfile(id, userData),
         onSuccess: (data) => {
             // The answer has no project lists, and the pins only as ids, so those stay as they were.
-            queryClient.setQueryData<UserType>(["user", id], (old) =>
+            queryClient.setQueryData<Profile>(["user", id], (old) =>
                 old ? { ...old, ...data, pinnedProjects: old.pinnedProjects } : old
             );
             setEditableFields({
@@ -175,8 +86,7 @@ export default function Profile() {
     const uploadPfpMutation = useMutation<string, Error, File>({
         mutationFn: async (file: File): Promise<string> => {
             setPreview(URL.createObjectURL(file));
-            const uploadResult = await uploadFile(file);
-            const pfpUrl = uploadResult.files[0].url;
+            const [{ url: pfpUrl }] = await uploadFiles([file]);
 
             await updateProfileMutation.mutateAsync({
                 id,
@@ -203,7 +113,7 @@ export default function Profile() {
     const handleEdit = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
 
-        queryClient.setQueryData(["user", id], (oldData: UserType | undefined) => {
+        queryClient.setQueryData(["user", id], (oldData: Profile | undefined) => {
             if (!oldData) return oldData;
 
             const match = name.match(/^socials\[(\d+)\]\.(\w+)$/);
@@ -247,7 +157,7 @@ export default function Profile() {
     //  socio link edit section
 
     const handleAddSocial = () => {
-        queryClient.setQueryData(["user", id], (oldData: UserType | undefined) => {
+        queryClient.setQueryData(["user", id], (oldData: Profile | undefined) => {
             if (!oldData) return oldData;
             return {
                 ...oldData,
@@ -257,7 +167,7 @@ export default function Profile() {
     };
 
     const handleRemoveSocial = (index: number) => {
-        queryClient.setQueryData(["user", id], (oldData: UserType | undefined) => {
+        queryClient.setQueryData(["user", id], (oldData: Profile | undefined) => {
             if (!oldData) return oldData;
             return {
                 ...oldData,
@@ -293,7 +203,7 @@ export default function Profile() {
         return (
             <div className="w-full h-full flex justify-center items-center p-4">
                 <div className="text-center">
-                    <p className="text-red-600 text-lg mb-4">{error?.message || "Failed to load user profile"}</p>
+                    <p className="text-red-600 text-lg mb-4">Failed to fetch user profile</p>
                     <button
                         onClick={() => window.location.reload()}
                         className="bg-black text-white px-6 py-2 rounded-lg font-semibold"

@@ -11,66 +11,19 @@ import {
     TouchSensor,
     MouseSensor,
 } from "@dnd-kit/core";
-import { endpoints } from "../../constant/constant";
-import axios from "axios";
+import { savePins } from "../../services/user-service";
+import type { PinnedProject, ProjectSummary } from "../../types/project";
+import type { Profile } from "../../types/user";
 import { ArrowUpDown } from "lucide-react";
 
-interface UserProjectsType {
-    _id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    profilePicture?: string;
-    about?: string;
-    createdAt: string;
-    updatedAt: string;
-    pinnedProjects: [
-        {
-            project: {
-                _id: string;
-                updatedAt: string;
-                name: string;
-                description: string;
-            };
-            role: string;
-            _id: string;
-        }
-    ];
-    createdProjects: [
-        {
-            _id: String;
-            updatedAt: String;
-            name: String;
-            description: String;
-        }
-    ];
-    assignedProjects: [
-        {
-            _id: String;
-            updatedAt: String;
-            name: String;
-            description: String;
-        }
-    ];
-}
+type Pin = PinnedProject & { project: ProjectSummary };
 
-export const Pinnedprojects = ({ user, handleChange }: { user: UserProjectsType; handleChange: () => void }) => {
+export const Pinnedprojects = ({ user, handleChange }: { user: Profile; handleChange: () => void }) => {
     const [showPinProjects, setShowPinProjects] = useState(false);
-    const [pins, setPins] = useState<
-        {
-            project: {
-                _id: string;
-                updatedAt: string;
-                name: string;
-                description: string;
-            };
-            role: string;
-            _id: string;
-        }[]
-    >([]);
+    const [pins, setPins] = useState<Pin[]>([]);
     useEffect(() => {
         // A project that was deleted leaves an empty pin behind on older servers.
-        setPins(user.pinnedProjects.filter((pin) => pin.project));
+        setPins(user.pinnedProjects.filter((pin): pin is Pin => !!pin.project));
     }, [user.pinnedProjects]);
 
     const getPos = (id: string) => pins.findIndex((p) => p.project._id === id);
@@ -84,18 +37,7 @@ export const Pinnedprojects = ({ user, handleChange }: { user: UserProjectsType;
         const body = newPins.map((p) => {
             return { project: p.project._id, role: p.role };
         });
-        const res = await axios.put(
-            endpoints.updatePinnedProj(user._id),
-            {
-                projects: body,
-            },
-            {
-                headers: {
-                    Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                },
-            }
-        );
-        return res.data;
+        await savePins(user._id, body);
     };
 
     const sensors = useSensors(

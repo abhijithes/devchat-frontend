@@ -1,17 +1,26 @@
-export const getToken = (): string | null => {
-  return localStorage.getItem("token") || null;
-};
+import type { SignedInUser } from "../types/user";
 
-export const removeToken = (): void => {
-  localStorage.removeItem("token");
-  localStorage.removeItem("DEV_CHATX_USER_URD");
-};
+const TOKEN = "token";
+const USER = "DEV_CHATX_USER_URD";
 
-export const getUserPublicInfo = (): any | null => {
-  const userData = localStorage.getItem("DEV_CHATX_USER_URD");
+export const getToken = (): string | null => localStorage.getItem(TOKEN) || null;
+
+export const getUserPublicInfo = (): SignedInUser | null => {
+  const userData = localStorage.getItem(USER);
   return userData ? JSON.parse(userData) : null;
 };
 
-export const setUserPublicInfo = (data: any): void => {
-  localStorage.setItem("DEV_CHATX_USER_URD", JSON.stringify(data));
+export const setUserPublicInfo = (data: SignedInUser): void => {
+  localStorage.setItem(USER, JSON.stringify(data));
+};
+
+/** Keeps a new session. */
+export const saveSession = (token: string, user: SignedInUser): void => {
+  localStorage.setItem(TOKEN, token);
+  setUserPublicInfo(user);
+};
+
+export const removeToken = (): void => {
+  localStorage.removeItem(TOKEN);
+  localStorage.removeItem(USER);
 };

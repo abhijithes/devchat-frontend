@@ -1,16 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { endpoints } from "../../constant/constant";
-import api from "../../utils/axios";
 import UserIcon from "../userIcon/usericon";
-import type { DetailedTaskViewType } from "./TaskTypes";
 import { getPriorityColor } from "./TaskTable";
 import { Pencil, X } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
-import { deleteComment, editComment, postComment, postProgressStatus } from "./services/task-detail-service";
+import {
+    addComment,
+    deleteComment,
+    editComment,
+    getTaskDetails,
+    setTaskDescription,
+    setTaskProgress,
+} from "../../services/task-service";
+import type { TaskComment } from "../../types/task";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 import { Delete, EditDocument } from "@mui/icons-material";
 import Spinner from "../loaders/Spinner";
 import { datePipe } from "../../utils/date";
+import { errorMessage } from "../../utils/error-message";
 import { getUserPublicInfo } from "../../utils/token";
 import TicketDetailsSkeleton from "./TicketSkeleton";
 import ProgressBar from "../ui/ProgessBar";
@@ -20,15 +26,10 @@ interface DetailedTaskViewProps {
     id: string;
 }
 
-const gettaskDetails = async (id: string) => {
-    const res = await api.get<DetailedTaskViewType>(endpoints.getTaskData(id));
-    return res.data;
-};
-
 export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
     const [isCommentShow, setIsCommentShown] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [selectedComment, setSelectedComment] = useState<any>();
+    const [selectedComment, setSelectedComment] = useState<TaskComment | null>(null);
     const [progress, setProgress] = useState(0);
     const sectionRef = useRef<HTMLDivElement>(null);
     const [description, setDescription] = useState("");
@@ -39,20 +40,20 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
     const queryClient = useQueryClient();
     const user = getUserPublicInfo();
 
-    const { data, isLoading } = useQuery<DetailedTaskViewType, Error>({
+    const { data: ticket, isLoading } = useQuery({
         queryKey: ["taskDetails", id],
-        queryFn: () => gettaskDetails(id),
+        queryFn: () => getTaskDetails(id),
         enabled: !!id,
     });
 
     useEffect(() => {
-        if (data?.ticket) {
-            setProgress(data.ticket.progressPercentage || 0);
-            setDescription(data.ticket.taskDescription);
+        if (ticket) {
+            setProgress(ticket.progressPercentage || 0);
+            setDescription(ticket.taskDescription);
         } else {
             setProgress(0);
         }
-    }, [data]);
+    }, [ticket]);
 
     useEffect(() => {
         if (isCommentShow && sectionRef.current) {
@@ -63,51 +64,45 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
         }
     }, [isCommentShow]);
 
+    /** Saves a change to the comments and answers whether it worked. */
+    const change = async (request: Promise<void>, done: string, failed: string) => {
+        setLoading(true);
+        try {
+            await request;
+        } catch (error) {
+            showSnackBar(errorMessage(error, failed), "error", 2000);
+            return false;
+        } finally {
+            setLoading(false);
+        }
+        showSnackBar(done, "success", 2000);
+        queryClient.invalidateQueries({ queryKey: ["taskDetails", id] });
+        return true;
+    };
+
+    const closeCommentForm = () => {
+        setSelectedComment(null);
+        setIsCommentShown(false);
+    };
+
     const handleAddComment = async (comment: string) => {
-        setLoading(true);
-        const res = await postComment(id, comment);
-        setLoading(false);
-
-        const saved = res.status === 201;
-        if (saved) {
-            showSnackBar("New comment added successfully", "success", 2000);
-            queryClient.invalidateQueries({ queryKey: ["taskDetails", id] });
-            setIsCommentShown(false);
-        } else {
-            showSnackBar(res.data?.message || "Failed to add comment", "error", 2000);
-        }
+        const saved = await change(addComment(id, comment), "New comment added successfully", "Failed to add comment");
+        if (saved) closeCommentForm();
         return saved;
     };
 
-    const handleEdit = async (commentId, updatedComment) => {
-        setLoading(true);
-        const res = await editComment(id, commentId, updatedComment);
-        setLoading(false);
-
-        const saved = res.status === 200;
-        if (saved) {
-            queryClient.invalidateQueries({ queryKey: ["taskDetails", id] });
-            setSelectedComment(null);
-            setIsCommentShown(false);
-            showSnackBar("Comment updated successfully", "success", 2000);
-        } else {
-            showSnackBar(res.data?.message || "Failed to update comment", "error", 2000);
-        }
+    const handleEdit = async (commentId: string, comment: string) => {
+        const saved = await change(
+            editComment(id, commentId, comment),
+            "Comment updated successfully",
+            "Failed to update comment",
+        );
+        if (saved) closeCommentForm();
         return saved;
     };
 
-    const handleDelete = async (commentId) => {
-        setLoading(true);
-        const res = await deleteComment(id, commentId);
-        setLoading(false);
-
-        if (res.status === 200) {
-            queryClient.invalidateQueries({ queryKey: ["taskDetails", id] });
-            showSnackBar("Comment deleted successfully", "success", 2000);
-        } else {
-            showSnackBar(res.data?.message || "Failed to delete comment", "error", 2000);
-        }
-    };
+    const handleDelete = (commentId: string) =>
+        change(deleteComment(id, commentId), "Comment deleted successfully", "Failed to delete comment");
 
     const handleProgressChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = Math.max(0, Math.min(100, Number(e.target.value)));
@@ -117,8 +112,7 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
         queryClient.invalidateQueries({ queryKey: ["taskDetails", id] });
     };
     const editDescription = useMutation({
-        mutationFn: (newDescription: string) =>
-            api.patch(endpoints.UpdateTaskDescriptions(id), { description: newDescription }),
+        mutationFn: (newDescription: string) => setTaskDescription(id, newDescription),
         onSuccess: () => {
             showSnackBar("Description updated successfully", "success", 2000);
             queryClient.invalidateQueries({ queryKey: ["taskDetails", id] });
@@ -147,7 +141,7 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
     }, [focusDescription]);
     const { isPending, mutate } = useMutation({
         mutationKey: ["setProgress", id],
-        mutationFn: () => postProgressStatus(id, progress),
+        mutationFn: () => setTaskProgress(id, progress),
     });
 
     if (isLoading) {
@@ -156,8 +150,8 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
 
     return (
         <div className="pb-8 ">
-            <p className="font-semibold">{data?.ticket.taskId}</p>
-            <h1 className="text-xl">{data?.ticket.name}</h1>
+            <p className="font-semibold">{ticket?.taskId}</p>
+            <h1 className="text-xl">{ticket?.name}</h1>
             <div className="flex items-top gap-3 mt-4">
                 <textarea
                     ref={descriptionRef}
@@ -176,7 +170,7 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                 <div className="flex gap-3 mt-2 md:mt-5 mr-8 justify-end">
                     <button
                         className={`input-grad-btn`}
-                        onClick={() => setDescription(data?.ticket.taskDescription || "")}
+                        onClick={() => setDescription(ticket?.taskDescription || "")}
                     >
                         Reset
                     </button>
@@ -188,16 +182,16 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
             <br />
             <div className="flex-left gap-3">
                 <div className={`bg-amber-400 w-3 h-3 rounded-sm`}></div>
-                <p>{data?.ticket.status}</p>
+                <p>{ticket?.status}</p>
             </div>
             <div className="flex-left gap-3">
-                <div className={`${getPriorityColor(data?.ticket.priority)} w-3 h-3 rounded-sm`}></div>
-                <p>{data?.ticket.priority}</p>
+                <div className={`${getPriorityColor(ticket?.priority)} w-3 h-3 rounded-sm`}></div>
+                <p>{ticket?.priority}</p>
             </div>
             <br />
             <p>
-                {data?.ticket.dueDate &&
-                    new Date(data.ticket.dueDate).toLocaleDateString("en-GB", {
+                {ticket?.dueDate &&
+                    new Date(ticket.dueDate).toLocaleDateString("en-GB", {
                         day: "numeric",
                         month: "long",
                         year: "numeric",
@@ -207,12 +201,12 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
             <div className="space-y-4">
                 <h1 className="sub-heading">Task progress </h1>
                 <p className="text-sm text-zinc-500">Shows the current task progress given by project assignee</p>
-                {progress || data?.ticket?.status != "not-started" ? (
-                    <ProgressBar value={data?.ticket?.status === "completed" ? 100 : progress} />
+                {progress || ticket?.status != "not-started" ? (
+                    <ProgressBar value={ticket?.status === "completed" ? 100 : progress} />
                 ) : (
                     <p className="text-red-600">Not started</p>
                 )}
-                {data?.ticket?.assignee && data.ticket.assignee._id === user?.id && (
+                {ticket?.assignee && ticket.assignee._id === user?.id && (
                     <div>
                         <label htmlFor="progress-input">Progress percentage</label>
 
@@ -241,27 +235,27 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                 )}
             </div>
             <br />
-            {data?.ticket.assignee && (
+            {ticket?.assignee && (
                 <div className="mt-5">
                     <h1 className="sub-heading">Assignee</h1>
                     <div className="flex-left gap-2 mt-3">
-                        {data.ticket.assignee && <UserIcon user={data?.ticket.assignee} />}
+                        {ticket.assignee && <UserIcon user={ticket?.assignee} />}
                         <h3 className="flex flex-col ">
-                            {data?.ticket.assignee?.firstName} {data?.ticket.assignee?.lastName}
-                            <p className="text-sm">{data?.ticket.assignee?.email}</p>
+                            {ticket?.assignee?.firstName} {ticket?.assignee?.lastName}
+                            <p className="text-sm">{ticket?.assignee?.email}</p>
                         </h3>
                     </div>
                 </div>
             )}
 
-            {data?.ticket.assigner && (
+            {ticket?.assigner && (
                 <div className="mt-5">
                     <h1 className="sub-heading">Assigner</h1>
                     <div className="flex-left gap-2 mt-3">
-                        {data.ticket.assigner && <UserIcon user={data?.ticket.assigner} />}
+                        {ticket.assigner && <UserIcon user={ticket?.assigner} />}
                         <h3 className="flex flex-col ">
-                            {data?.ticket.assigner?.firstName} {data?.ticket.assigner?.lastName}
-                            <p className="text-sm">{data?.ticket.assigner?.email}</p>
+                            {ticket?.assigner?.firstName} {ticket?.assigner?.lastName}
+                            <p className="text-sm">{ticket?.assigner?.email}</p>
                         </h3>
                     </div>
                 </div>
@@ -269,10 +263,10 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
             <br />
             <h1 className="sub-heading ">Documents and files attached</h1>
             <div className="w-full min-h-40 bg-zinc-50 mt-5 rounded-2xl grid place-items-center p-3">
-                {data?.ticket?.documents ? (
+                {ticket?.documents ? (
                     <ProjectDocuments
-                        documents={data.ticket.documents}
-                        id={data.ticket._id}
+                        documents={ticket.documents}
+                        id={ticket._id}
                         refetch={() => queryClient.invalidateQueries({ queryKey: ["taskDetails", id] })}
                         type="ticket"
                         className="grid-cols-1 md:grid-cols-2"
@@ -281,7 +275,7 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                     <span className="null-value-text">No docs found!</span>
                 )}
                 <div className="mt-2 flex w-full justify-start">
-                    <UploadButton onUploadComplete={handleAddDocument} type="ticket" ticketId={data?.ticket?._id} />
+                    <UploadButton onUploadComplete={handleAddDocument} ticketId={ticket?._id} />
                 </div>
             </div>
             <br />
@@ -318,27 +312,27 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                     </button>
                 </div>
                 <div className="mt-8">
-                    {data?.ticket.comments.length === 0 && <span className="null-value-text">No comments found!</span>}
-                    {data?.ticket.comments.map((data, _index) => (
-                        <div className="border-b border-zinc-200 pb-4 mb-4 last:border-0" key={_index}>
+                    {ticket?.comments.length === 0 && <span className="null-value-text">No comments found!</span>}
+                    {ticket?.comments.map((comment) => (
+                        <div className="border-b border-zinc-200 pb-4 mb-4 last:border-0" key={comment._id}>
                             <div className="w-full  h-full p-3 flex gap-3 hover:bg-zinc-100">
-                                {data?.creator && (
+                                {comment.creator && (
                                     <div className="w-10 h-10">
-                                        <UserIcon user={data?.creator} />
+                                        <UserIcon user={comment.creator} />
                                     </div>
                                 )}
                                 <div className="w-full">
                                     <div className="flex gap-2 items-center justify-between">
-                                        <p className="text-zinc-700">{data?.creator?.firstName}</p>
+                                        <p className="text-zinc-700">{comment.creator?.firstName}</p>
                                         <div className="flex items-center">
                                             <p className="text-xs mr-3">
-                                                {datePipe(data.createdAt, data.creator?._id === user.id)}
+                                                {datePipe(comment.createdAt, comment.creator?._id === user?.id)}
                                             </p>
-                                            {data.creator?._id === user.id && (
+                                            {comment.creator?._id === user?.id && (
                                                 <div className="flex">
                                                     <div
                                                         onClick={() => {
-                                                            setSelectedComment(data);
+                                                            setSelectedComment(comment);
                                                             setIsCommentShown(true);
                                                         }}
                                                     >
@@ -347,7 +341,7 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                                                             className="text-zinc-400 hover:text-black"
                                                         />
                                                     </div>
-                                                    <div onClick={() => handleDelete(data._id)}>
+                                                    <div onClick={() => handleDelete(comment._id)}>
                                                         <Delete
                                                             fontSize="small"
                                                             className="text-zinc-400 hover:text-black"
@@ -357,7 +351,7 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                                             )}
                                         </div>
                                     </div>
-                                    <p className="whitespace-pre-wrap">{data.comment}</p>
+                                    <p className="whitespace-pre-wrap">{comment.comment}</p>
                                 </div>
                             </div>
                         </div>

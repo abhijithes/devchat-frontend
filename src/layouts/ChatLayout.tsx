@@ -1,7 +1,8 @@
 import { Outlet, useNavigate, useParams } from "react-router-dom";
 import UserIcon from "../components/userIcon/usericon";
 import ChatSideBar from "../components/chats/ChatSideBar";
-import { useUsersInChat, type ChatsListType } from "../contexts/chatListContext";
+import { useUsersInChat } from "../contexts/chatListContext";
+import type { ChatsListType } from "../types/chat";
 import { useEffect, useState } from "react";
 import GroupIcon from "../components/userIcon/groupIcon";
 import { getSidebarExpanded } from "../components/chats/ChatSettings";

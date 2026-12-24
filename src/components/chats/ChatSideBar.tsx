@@ -34,14 +34,14 @@ const ChatSideBar = () => {
     }
     showLoader();
     try {
-      const response = await openChats(
+      const chatId = await openChats(
         selectedUsers.map((u) => u._id),
         openGroupCreate ? groupName : undefined,
       );
       // The chat can only be opened once it is in the list.
       await queryClient.invalidateQueries({ queryKey: ["chatList"] });
       setOpenSearchUserDialog(false);
-      navigate(`/chat/${response.data.chatId}`);
+      navigate(`/chat/${chatId}`);
     } catch {
       showSnackBar("The chat couldn't be opened. Please try again.", "error", 3000);
     } finally {
