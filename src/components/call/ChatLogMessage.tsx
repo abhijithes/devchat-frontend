@@ -67,13 +67,7 @@ export const ChatLogMessage = ({ call, onRedial, isOutgoing }: ChatLogMessagePro
         <div className="flex-shrink-0">
           {displayUser?.firstName ? (
             <UserIcon
-              user={{
-                _id: displayUser._id,
-                firstName: displayUser.firstName,
-                lastName: displayUser.lastName,
-                email: displayUser.email || "",
-                profilePicture: displayUser.profilePicture,
-              }}
+              user={{ ...displayUser, firstName: displayUser.firstName, email: displayUser.email ?? "" }}
               style="w-10 h-10"
             />
           ) : (

@@ -1,64 +1,44 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { BaseUserInfo } from "../../constant/types";
 import { addPeople } from "../../services/project-service";
 import { searchUsers } from "../../services/user-service";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-
-interface User {
-    _id: string;
-    email: string;
-    firstName?: string;
-    profilePicture?: string;
-}
 
 interface AddUserProps {
     projectid: string;
     usertype: "member" | "manager";
-    currentMembers?: User[];
-    ownerId?: string;
+    currentMembers?: BaseUserInfo[];
+    ownerId?: string | null;
 }
 
 const colors = ["#FF5733", "#33FF57", "#3357FF", "#FF33A1", "#FFC733", "#33FFF5", "#B833FF", "#FF8333"];
 
 export default function AddUser({ projectid, usertype, currentMembers = [], ownerId }: AddUserProps) {
     const [searchTerm, setSearchTerm] = useState("");
-    const [selectedUsers, setSelectedUsers] = useState<User[]>([]);
+    const [selectedUsers, setSelectedUsers] = useState<BaseUserInfo[]>([]);
     const [showCurrentMembers, setShowCurrentMembers] = useState(false);
     const queryClient = useQueryClient();
 
-    // Search users query with debouncing
-    const {
-        data: filteredUsers = [],
-        isLoading: loadingUsers,
-        isError: searchError,
-        refetch: refetchUsers,
-    } = useQuery({
-        queryKey: ["users", searchTerm, usertype],
-        queryFn: async () => {
-            if (!searchTerm.trim()) return [];
+    // Searches once the typing stops
+    const [search, setSearch] = useState("");
+    useEffect(() => {
+        const timer = setTimeout(() => setSearch(searchTerm.trim()), 400);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
 
-            // For manager mode, search within current members only
-            if (usertype === "manager") {
-                const searchLower = searchTerm.toLowerCase();
-                const filtered = currentMembers.filter(
-                    (member) =>
-                        member.email.toLowerCase().includes(searchLower) ||
-                        member.firstName?.toLowerCase().includes(searchLower)
-                );
-                // Filter out already selected users
-                return filtered.filter((u: User) => !selectedUsers.some((s) => s._id === u._id));
-            }
-
-            // For member mode, use the original API search
-            const found: User[] = await searchUsers(ownerId ?? "", searchTerm);
-
-            // Filter out already selected users
-            return found.filter((u: User) => !selectedUsers.some((s) => s._id === u._id));
-        },
-        enabled: false, // Manual triggering
-        staleTime: 1000 * 60 * 5,
-        gcTime: 1000 * 60 * 10,
+    const { data, isLoading: isSearching, isError: searchError } = useQuery({
+        queryKey: ["users", ownerId, search],
+        queryFn: () => searchUsers(ownerId ?? "", search),
+        enabled: usertype === "member" && !!search,
         retry: 2,
     });
+    // Only members can become managers, and those are here already.
+    const membersFound = currentMembers.filter(({ email, firstName }) =>
+        [email, firstName].some((text) => text?.toLowerCase().includes(search.toLowerCase())),
+    );
+    const found = usertype === "manager" ? membersFound : (data ?? []);
+    const loadingUsers = isSearching || search !== searchTerm.trim();
+    const filteredUsers = found.filter((user) => !selectedUsers.some((other) => other._id === user._id));
 
     // Add users mutation
     const addUsersMutation = useMutation({
@@ -75,20 +55,7 @@ export default function AddUser({ projectid, usertype, currentMembers = [], owne
         },
     });
 
-    // Manual debounce for search
-    const handleSearchChange = (term: string) => {
-        setSearchTerm(term);
-
-        if (term.trim()) {
-            const timeoutId = setTimeout(() => {
-                refetchUsers();
-            }, 400);
-
-            return () => clearTimeout(timeoutId);
-        }
-    };
-
-    const addUser = (user: User) => {
+    const addUser = (user: BaseUserInfo) => {
         setSelectedUsers([...selectedUsers, user]);
         setSearchTerm("");
         setShowCurrentMembers(false);
@@ -132,9 +99,10 @@ export default function AddUser({ projectid, usertype, currentMembers = [], owne
                             <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 max-h-40 overflow-y-auto">
                                 <div className="space-y-2">
                                     {currentMembers.map((member) => (
-                                        <div
+                                        <button
+                                            type="button"
                                             key={member._id}
-                                            className="flex items-center justify-between py-2 px-3 hover:bg-gray-100 rounded cursor-pointer transition-colors"
+                                            className="w-full text-left flex items-center justify-between py-2 px-3 hover:bg-gray-100 rounded cursor-pointer transition-colors"
                                             onClick={() => addUser(member)}
                                         >
                                             <div className="flex items-center gap-3">
@@ -162,7 +130,7 @@ export default function AddUser({ projectid, usertype, currentMembers = [], owne
                                             <span className="text-xs text-green-600 bg-green-50 px-2 py-1 rounded">
                                                 Add
                                             </span>
-                                        </div>
+                                        </button>
                                     ))}
                                 </div>
                             </div>
@@ -174,17 +142,19 @@ export default function AddUser({ projectid, usertype, currentMembers = [], owne
                     {/* Selected users */}
                     <div className="flex flex-wrap gap-2 sm:gap-3 justify-center md:justify-start">
                         {selectedUsers.map((user, idx) => (
-                            <div
+                            <button
+                                type="button"
                                 key={user._id}
+                                disabled={uploading}
                                 className={`w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center rounded-full text-white font-bold text-sm sm:text-lg ${
                                     uploading ? "cursor-not-allowed opacity-70" : "cursor-pointer hover:opacity-80"
                                 }`}
                                 style={{ backgroundColor: colors[idx % colors.length] }}
                                 title={uploading ? "Upload in progress" : `Click to remove ${user.email}`}
-                                onClick={() => !uploading && removeUser(user._id)}
+                                onClick={() => removeUser(user._id)}
                             >
                                 {user.email[0].toUpperCase()}
-                            </div>
+                            </button>
                         ))}
                         {selectedUsers.length === 0 && (
                             <div className="text-gray-500 text-sm italic py-2">
@@ -204,7 +174,7 @@ export default function AddUser({ projectid, usertype, currentMembers = [], owne
                             }
                             className="w-full p-3 bg-gray-200 border border-gray-300 rounded-lg text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                             value={searchTerm}
-                            onChange={(e) => handleSearchChange(e.target.value)}
+                            onChange={(e) => setSearchTerm(e.target.value)}
                             disabled={uploading}
                         />
 
@@ -222,9 +192,10 @@ export default function AddUser({ projectid, usertype, currentMembers = [], owne
                                     </div>
                                 ) : filteredUsers.length > 0 ? (
                                     filteredUsers.map((user) => (
-                                        <div
+                                        <button
+                                            type="button"
                                             key={user._id}
-                                            className="py-2 px-3 cursor-pointer hover:bg-blue-50 text-gray-800 border-b border-gray-100 last:border-b-0 transition-colors"
+                                            className="block w-full text-left py-2 px-3 cursor-pointer hover:bg-blue-50 text-gray-800 border-b border-gray-100 last:border-b-0 transition-colors"
                                             onClick={() => addUser(user)}
                                         >
                                             <div className="font-medium">{user.email}</div>
@@ -234,7 +205,7 @@ export default function AddUser({ projectid, usertype, currentMembers = [], owne
                                             {usertype === "manager" && (
                                                 <div className="text-xs text-green-600 mt-1">Current Member</div>
                                             )}
-                                        </div>
+                                        </button>
                                     ))
                                 ) : searchTerm.trim() ? (
                                     <div className="text-gray-500 text-sm p-3 text-center">

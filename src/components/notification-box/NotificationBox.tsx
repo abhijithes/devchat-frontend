@@ -9,7 +9,7 @@ import UserIcon from "../userIcon/usericon";
 import { Delete } from "@mui/icons-material";
 import DeleteConfirmation from "../Conformation/DeleteConformation";
 import { deleteNotification, deleteNotifications, markNotificationRead } from "../../services/notification-service";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import DvcCheckBox from "../buttons/CheckBox";
 import { appPath } from "../../utils/appPath";
 
@@ -20,57 +20,31 @@ interface NotificationBoxProps {
     closeNotificationBox: () => void;
 }
 
-interface NotificationOption {
-    text: string;
-    state: boolean;
-}
-const NotificationOptions: NotificationOption[] = [
-    {
-        text: "All",
-        state: false,
-    },
-    {
-        text: "Unread",
-        state: true,
-    },
-    {
-        text: "select",
-        state: false,
-    },
+const FILTERS = ["All", "Unread", "select"] as const;
+
+const UNITS = [
+    { name: "years", seconds: 31536000 },
+    { name: "months", seconds: 2592000 },
+    { name: "days", seconds: 86400 },
+    { name: "hours", seconds: 3600 },
+    { name: "minutes", seconds: 60 },
 ];
+
+const timeAgo = (date: string) => {
+    const seconds = Math.floor((Date.now() - new Date(date).getTime()) / 1000);
+    const unit = UNITS.find((unit) => Math.floor(seconds / unit.seconds) > 1);
+    return unit ? `${Math.floor(seconds / unit.seconds)} ${unit.name} ago` : "just now";
+};
 
 const NotificationBox = ({ style, ref, opened, closeNotificationBox }: NotificationBoxProps) => {
     const { notifications, isLoading } = useSocket();
     const { showSnackBar } = useSnackBar();
     const queryClient = useQueryClient();
-    const navigate = useNavigate();
 
     const [loading, setLoading] = useState(false);
-    const [activeOptions, setActiveOptions] = useState(0);
+    const [filter, setFilter] = useState<(typeof FILTERS)[number]>("All");
     const [openConformation, setOpenConformation] = useState(false);
     const [selectedNotifications, setSelectedNotification] = useState<string[]>([]);
-
-    function timeAgo(date) {
-        const now: any = new Date();
-        const seconds = Math.floor((now - (new Date(date) as any)) / 1000);
-
-        let interval = Math.floor(seconds / 31536000);
-        if (interval > 1) return `${interval} years ago`;
-
-        interval = Math.floor(seconds / 2592000);
-        if (interval > 1) return `${interval} months ago`;
-
-        interval = Math.floor(seconds / 86400);
-        if (interval > 1) return `${interval} days ago`;
-
-        interval = Math.floor(seconds / 3600);
-        if (interval > 1) return `${interval} hours ago`;
-
-        interval = Math.floor(seconds / 60);
-        if (interval > 1) return `${interval} minutes ago`;
-
-        return "just now";
-    }
 
     /** Saves a change to the notifications and answers whether it worked. */
     const change = async (request: Promise<void>, done: string, failed: string) => {
@@ -95,18 +69,13 @@ const NotificationBox = ({ style, ref, opened, closeNotificationBox }: Notificat
     const handleDeleteNotification = (id: string) =>
         change(deleteNotification(id), "Notification deleted", "Delete operation failed");
 
-    const handleChangeOptions = (_options: NotificationOption, index: number) => {
-        setActiveOptions(index);
+    const handleFilter = (next: (typeof FILTERS)[number]) => {
+        setFilter(next);
         setSelectedNotification([]);
     };
 
-    const handleSelectComment = (id: string, currentState: boolean) => {
-        if (currentState) {
-            setSelectedNotification((prev) => [...prev, id]);
-        } else {
-            setSelectedNotification(() => selectedNotifications.filter((item) => item != id));
-        }
-    };
+    const handleSelect = (id: string, selected: boolean) =>
+        setSelectedNotification((prev) => (selected ? [...prev, id] : prev.filter((other) => other !== id)));
 
     const handleBulkDelete = async () => {
         const deleted = await change(
@@ -118,14 +87,14 @@ const NotificationBox = ({ style, ref, opened, closeNotificationBox }: Notificat
         if (deleted) setSelectedNotification([]);
     };
 
-    const selectAllNotitifications = () => {
-        setSelectedNotification(notifications.map((item) => item._id));
-    };
+    const shown = filter === "Unread" ? notifications.filter((notification) => !notification.read) : notifications;
+    const areAllSelected = notifications.length > 0 && selectedNotifications.length === notifications.length;
 
     return (
         <div
-            onClick={(e) => e.stopPropagation()}
             ref={ref}
+            // Out of sight, it is out of reach of the keyboard and screen readers too.
+            inert={!opened}
             className={`w-full md:w-96  h-screen md:h-[95vh] bg-linear-to-b from-zinc-100 to-white  shadow-xl border border-zinc-300 md:rounded-3xl    fixed top-0 ${
                 opened ? "right-0 md:-right-3" : "-right-full"
             }  z-99999  overflow-hidden transition-all duration-300 delay-200  ${style}   `}
@@ -140,7 +109,9 @@ const NotificationBox = ({ style, ref, opened, closeNotificationBox }: Notificat
             <div className="w-full h-max bg-white sticky top-0 p-5 flex items-center justify-between border-b border-zinc-200 ">
                 <h1 className="font-semibold text-start  ">Notifications</h1>
 
-                <X size={17} className="cursor-pointer" onClick={closeNotificationBox} />
+                <button type="button" aria-label="Close" onClick={closeNotificationBox} className="cursor-pointer">
+                    <X size={17} />
+                </button>
             </div>
             {(loading || isLoading) && (
                 <div className="w-full grid place-items-center p-2 mt-2">
@@ -148,20 +119,23 @@ const NotificationBox = ({ style, ref, opened, closeNotificationBox }: Notificat
                 </div>
             )}
             <div className="w-full  max-h-12   p-2 px-8 flex gap-2 items-end justify-end sticky top-0  overflow-x-auto">
-                {NotificationOptions.map((options, index) => (
-                    <span
-                        style={index === activeOptions ? { color: "var(--color-white)", background: "var(--color-black)" } : {}}
-                        key={index}
-                        onClick={() => handleChangeOptions(options, index)}
+                {FILTERS.map((name) => (
+                    <button
+                        type="button"
+                        style={name === filter ? { color: "var(--color-white)", background: "var(--color-black)" } : {}}
+                        key={name}
+                        aria-pressed={name === filter}
+                        onClick={() => handleFilter(name)}
                         className="px-4 p-1 text-sm border  border-zinc-300 rounded-full hover:bg-zinc-300 cursor-pointer"
                     >
-                        {options.text}
-                    </span>
+                        {name}
+                    </button>
                 ))}
 
                 {selectedNotifications.length ? (
                     <div className="flex">
                         <button
+                            aria-label="Delete the selected notifications"
                             onClick={() => setOpenConformation(true)}
                             className="px-4 p-1 text-sm  rounded-full hover:bg-red-300 cursor-pointer transition-all"
                         >
@@ -169,13 +143,14 @@ const NotificationBox = ({ style, ref, opened, closeNotificationBox }: Notificat
                         </button>
                     </div>
                 ) : null}
-                {activeOptions === 2 && (
+                {filter === "select" && (
                     <div className="p-2">
                         <DvcCheckBox
-                            checked={false}
-                            onChange={(_value, checked) => {
-                                checked ? selectAllNotitifications() : setSelectedNotification([]);
-                            }}
+                            label="Select all"
+                            checked={areAllSelected}
+                            onChange={(checked) =>
+                                setSelectedNotification(checked ? notifications.map(({ _id }) => _id) : [])
+                            }
                         />
                     </div>
                 )}
@@ -185,91 +160,70 @@ const NotificationBox = ({ style, ref, opened, closeNotificationBox }: Notificat
                     <div className="p-4 text-gray-500">No new notifications</div>
                 ) : (
                     <ul className="space-y-3.5  text-start px-5 mt-3 pb-5 ">
-                        {notifications
-                            .filter((notification) => {
-                                const state = NotificationOptions[activeOptions].state;
-                                if (state == false) {
-                                    return notification;
-                                } else return notification.read != state;
-                            })
-                            .map((notification) => {
-                                const state = NotificationOptions[activeOptions];
-
-                                return (
-                                    <li
-                                        key={notification._id}
-                                        className={`bg-gradient-to-tr  p-4  rounded-xl   border border-zinc-100 hover:border-zinc-300 hover:bg-white   ${
-                                            notification.read ? "from-zinc-200 to-white " : " from-sky-100 to-white "
-                                        }`}
-                                    >
-                                        <div className="flex items-center justify-end">
-                                            {state.text === "select" && (
-                                                <DvcCheckBox
-                                                    checked={selectedNotifications.includes(notification._id)}
-                                                    onChange={(_value, checked) =>
-                                                        handleSelectComment(notification._id, checked)
-                                                    }
-                                                />
-                                            )}
-                                        </div>
-                                        <div className="mb-2 flex gap-2 items-center">
-                                            <UserIcon
-                                                user={{
-                                                    _id: notification.senderId._id,
-                                                    firstName: notification.senderId.email,
-                                                    email: notification.senderId.email,
-                                                    profilePicture: notification.senderId.profilePicture,
-                                                }}
-                                                style="w-8 h-8"
+                        {shown.map((notification) => {
+                            const { _id, read, senderId: sender, navigationPath, message, timeStamp } = notification;
+                            return (
+                                <li
+                                    key={_id}
+                                    className={`bg-gradient-to-tr  p-4  rounded-xl   border border-zinc-100 hover:border-zinc-300 hover:bg-white   ${
+                                        read ? "from-zinc-200 to-white " : " from-sky-100 to-white "
+                                    }`}
+                                >
+                                    <div className="flex items-center justify-end">
+                                        {filter === "select" && (
+                                            <DvcCheckBox
+                                                label="Select this notification"
+                                                checked={selectedNotifications.includes(_id)}
+                                                onChange={(checked) => handleSelect(_id, checked)}
                                             />
-                                            <p className="text-xs">{notification.senderId.email}</p>
-                                        </div>
-                                        <p
-                                            onClick={() => {
-                                                if (notification.navigationPath) navigate(appPath(notification.navigationPath));
-                                            }}
-                                            className={`inline ${
-                                                notification.navigationPath ? "hover:border-b" : ""
-                                            }  border-zinc-400  cursor-pointer`}
-                                        >
-                                            {notification.message}
-                                        </p>
-                                        <div className="mt-4 flex items-center justify-between">
-                                            <span className="text-xs text-gray-400">
-                                                {new Date(notification.timeStamp).toLocaleString()}
-                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="mb-2 flex gap-2 items-center">
+                                        <UserIcon user={{ ...sender, firstName: sender.email }} style="w-8 h-8" />
+                                        <p className="text-xs">{sender.email}</p>
+                                    </div>
+                                    {navigationPath ? (
+                                        <Link to={appPath(navigationPath)} className="hover:border-b border-zinc-400">
+                                            {message}
+                                        </Link>
+                                    ) : (
+                                        <p>{message}</p>
+                                    )}
+                                    <div className="mt-4 flex items-center justify-between">
+                                        <span className="text-xs text-gray-400">
+                                            {new Date(timeStamp).toLocaleString()}
+                                        </span>
 
-                                            <span
-                                                title={notification.read ? "Read" : "Mark as Read"}
-                                                className="text-xs text-gray-400 flex items-center"
-                                            >
-                                                <div className="cursor-pointer p-1 active:scale-50">
-                                                    {notification.read ? (
-                                                        <CheckCheck size={17} className="text-green-500" />
-                                                    ) : (
-                                                        <div
-                                                            className="p-2 hover:bg-zinc-200 rounded-full transition-opacity"
-                                                            onClick={() => handleReadedNotification(notification._id)}
-                                                        >
-                                                            <Check size={17} className="text-blue-500" />
-                                                        </div>
-                                                    )}
-                                                </div>
-                                                {notification.read && (
-                                                    <span
-                                                        className="text-red-400"
-                                                        onClick={() => handleDeleteNotification(notification._id)}
-                                                    >
-                                                        delete
-                                                    </span>
-                                                )}
-                                                <Dot className="text-blue-500" size={27} />{" "}
-                                                {timeAgo(notification.timeStamp)}
-                                            </span>
+                                        <div className="text-xs text-gray-400 flex items-center">
+                                            {read ? (
+                                                <span title="Read" className="p-1">
+                                                    <CheckCheck size={17} className="text-green-500" />
+                                                </span>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    title="Mark as Read"
+                                                    className="cursor-pointer m-1 p-2 hover:bg-zinc-200 rounded-full transition-opacity active:scale-50"
+                                                    onClick={() => handleReadedNotification(_id)}
+                                                >
+                                                    <Check size={17} className="text-blue-500" />
+                                                </button>
+                                            )}
+                                            {read && (
+                                                <button
+                                                    type="button"
+                                                    className="text-red-400 cursor-pointer"
+                                                    onClick={() => handleDeleteNotification(_id)}
+                                                >
+                                                    delete
+                                                </button>
+                                            )}
+                                            <Dot className="text-blue-500" size={27} /> {timeAgo(timeStamp)}
                                         </div>
-                                    </li>
-                                );
-                            })}
+                                    </div>
+                                </li>
+                            );
+                        })}
                     </ul>
                 )}
             </div>

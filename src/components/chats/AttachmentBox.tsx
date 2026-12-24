@@ -1,10 +1,14 @@
 import { FileText, FileSpreadsheet, FileType, FileArchive, Download } from "lucide-react";
 import DialogueBox from "../dailogue-box/dialogueBox";
 import { useState } from "react";
+import type { MessageFile } from "../../constant/messages";
 import WaveformPlayer from "../chat-window/WaveformPlayer";
 
-const getDocMeta = (file: any) => {
-    const ext = file.format || file.originalName?.split(".").pop()?.toLowerCase();
+const isImageFile = (file: MessageFile) => file.type === "image" || /\.(jpg|jpeg|png|webp|gif)$/i.test(file.url);
+const isAudioFile = (file: MessageFile) => file.type === "audio";
+
+const getDocMeta = (file: MessageFile) => {
+    const ext = file.originalName?.split(".").pop()?.toLowerCase();
 
     switch (ext) {
         case "pdf":
@@ -26,21 +30,13 @@ const getDocMeta = (file: any) => {
     }
 };
 
-const AttachmentBox = ({ files }: { files?: any[] }) => {
-    const [isFileOPen, setIsFileOpen] = useState(false);
-    const [opendFIle, setOpenedFile] = useState<string | null>(null);
+const AttachmentBox = ({ files }: { files?: MessageFile[] }) => {
+    const [openedImage, setOpenedImage] = useState<string | null>(null);
 
     if (!files || files.length === 0) return null;
-    const isImageFile = (file: any) => file.type === "image" || /\.(jpg|jpeg|png|webp|gif)$/i.test(file.url);
-    const isAudioFile = (file: any) => file.type === "audio";
     const images = files.filter(isImageFile);
     const audioFiles = files.filter(isAudioFile);
     const documents = files.filter((f) => !isImageFile(f) && !isAudioFile(f));
-
-    const handlefileopen = (url) => {
-        setIsFileOpen(true);
-        setOpenedFile(url);
-    };
 
     const handleDownload = async (url: string, fileName?: string) => {
         try {
@@ -92,8 +88,11 @@ const AttachmentBox = ({ files }: { files?: any[] }) => {
                         }`}
                     >
                         {images.slice(0, 4).map((file, index) => (
-                            <div
+                            <button
+                                type="button"
                                 key={index}
+                                aria-label="Open the picture"
+                                onClick={() => setOpenedImage(file.url)}
                                 className={`relative rounded-lg overflow-hidden ${
                                     images.length === 3 && index === 0 ? "row-span-2" : ""
                                 }`}
@@ -102,9 +101,8 @@ const AttachmentBox = ({ files }: { files?: any[] }) => {
                                     src={file.url}
                                     alt={`attachment-${index}`}
                                     className="w-full h-full object-cover"
-                                    onClick={() => handlefileopen(file.url)}
                                 />
-                            </div>
+                            </button>
                         ))}
                     </div>
                 </div>
@@ -139,29 +137,39 @@ const AttachmentBox = ({ files }: { files?: any[] }) => {
                                 </a>
 
                                 {/* Download document */}
-                                <Download
-                                    className="w-5 h-5 cursor-pointer hover:opacity-70"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleDownload(file.url, file.originalName);
-                                    }}
-                                />
+                                <button
+                                    type="button"
+                                    aria-label={`Download ${file.originalName || "the document"}`}
+                                    className="cursor-pointer hover:opacity-70"
+                                    onClick={() => handleDownload(file.url, file.originalName)}
+                                >
+                                    <Download className="w-5 h-5" />
+                                </button>
                             </div>
                         );
                     })}
                 </div>
             )}
 
-            <DialogueBox opened={isFileOPen} onClose={() => setIsFileOpen(false)} className="rounded-lg" noPadding>
-                <div className="flex-1 flex justify-end mr-10 m-1">
-                    <Download className="" onClick={() => handleDownload(opendFIle)} />
-                </div>
-                <img
-                    src={opendFIle}
-                    alt={`attachment`}
-                    className="max-w-full max-h-[80vh] object-contain min-w-[30vw]"
-                />
-            </DialogueBox>
+            {openedImage && (
+                <DialogueBox onClose={() => setOpenedImage(null)} className="rounded-lg" noPadding>
+                    <div className="flex-1 flex justify-end mr-10 m-1">
+                        <button
+                            type="button"
+                            aria-label="Download the picture"
+                            className="cursor-pointer"
+                            onClick={() => handleDownload(openedImage)}
+                        >
+                            <Download />
+                        </button>
+                    </div>
+                    <img
+                        src={openedImage}
+                        alt="attachment"
+                        className="max-w-full max-h-[80vh] object-contain min-w-[30vw]"
+                    />
+                </DialogueBox>
+            )}
         </div>
     );
 };

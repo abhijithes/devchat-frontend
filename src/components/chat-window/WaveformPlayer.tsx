@@ -89,6 +89,11 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = ({ src, waveform, duration
         };
     }, []);
 
+    const seek = (seconds: number) => {
+        const audio = audioRef.current;
+        if (audio && totalDuration) audio.currentTime = Math.max(0, Math.min(totalDuration, seconds));
+    };
+
     return (
         <div className="flex items-center gap-2 w-full">
             {/* Hidden audio element */}
@@ -115,13 +120,20 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = ({ src, waveform, duration
                 ref={barsContainerRef}
                 className="flex-1 flex items-center h-8 min-w-0 cursor-pointer select-none"
                 style={{ gap: `${GAP_PX}px` }}
+                role="slider"
+                tabIndex={0}
+                aria-label="Position in the voice message"
+                aria-valuemin={0}
+                aria-valuemax={Math.round(totalDuration)}
+                aria-valuenow={Math.round(currentTime)}
+                aria-valuetext={formatTime(currentTime)}
+                onKeyDown={(e) => {
+                    if (e.key === "ArrowRight") seek(currentTime + 1);
+                    if (e.key === "ArrowLeft") seek(currentTime - 1);
+                }}
                 onClick={(e) => {
-                    const audio = audioRef.current;
-                    if (!audio || !totalDuration) return;
-                    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                    const x = e.clientX - rect.left;
-                    const ratio = Math.max(0, Math.min(1, x / rect.width));
-                    audio.currentTime = ratio * totalDuration;
+                    const { left, width } = e.currentTarget.getBoundingClientRect();
+                    seek(((e.clientX - left) / width) * totalDuration);
                 }}
             >
                 {waveform.map((peak, i) => {

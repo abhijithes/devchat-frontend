@@ -66,4 +66,27 @@ describe("the profile", () => {
         await screen.findByText(/couldn't be saved/);
         expect(getUserPublicInfo()).toMatchObject({ id: me.id, firstName: "Asha" });
     });
+
+    it("keeps a pin that was chosen before searching", async () => {
+        let sent: unknown;
+        server.use(
+            http.put(`${API}/users/${me.id}/updatePinnedProject`, async ({ request }) => {
+                sent = await request.json();
+                return HttpResponse.json({});
+            })
+        );
+        renderApp(<Profile />);
+        await userEvent.click(await screen.findByTitle("customize pinned projects"));
+        await userEvent.click(screen.getByRole("checkbox", { name: "Notes" }));
+        await userEvent.type(screen.getByRole("textbox", { name: "Search your projects" }), "zzz");
+        await userEvent.click(screen.getByRole("button", { name: "Save pins" }));
+        await waitFor(() =>
+            expect(sent).toEqual({
+                projects: [
+                    { project: "p-1", role: "member" },
+                    { project: "p-2", role: "owner" },
+                ],
+            })
+        );
+    });
 });

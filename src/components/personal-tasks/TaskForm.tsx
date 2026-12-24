@@ -90,12 +90,8 @@ export const TaskForm: React.FC<{
             Due date
           </label>
           <DvcCalander
-            mode="single"
             value={dueDate ? new Date(dueDate) : undefined}
-            onChange={(v) => {
-              const d = v instanceof Date ? v : undefined;
-              setDueDate(d ? d.toISOString() : "");
-            }}
+            onChange={(day) => setDueDate(day?.toISOString() ?? "")}
             minDate={new Date()}
             placeholder="Pick a due date"
           />

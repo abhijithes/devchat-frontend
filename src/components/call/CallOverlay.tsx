@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Mic, MicOff, Phone, PhoneOff, User } from "lucide-react";
 import { useCall } from "../../contexts/CallContext";
-import UserIcon from "../userIcon/usericon";
+import Avatar from "../userIcon/Avatar";
 import { CallRingtone, CallWaitingTone } from "../../constant/audio-files";
 
 const formatDuration = (totalSeconds: number): string => {
@@ -103,16 +103,7 @@ const CallOverlay = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 backdrop-blur-sm p-4">
             <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-zinc-200 px-8 py-9 flex flex-col items-center gap-6">
                 {peer?.firstName ? (
-                    <div className="pointer-events-none">
-                        <UserIcon
-                            user={{
-                                ...peer,
-                                firstName: peer.firstName,
-                                email: peer.email ?? "",
-                            }}
-                            style="w-24 h-24 text-3xl"
-                        />
-                    </div>
+                    <Avatar name={peer.firstName} picture={peer.profilePicture} style="w-24 h-24 text-3xl" />
                 ) : (
                     <div className="w-24 h-24 rounded-full bg-zinc-200 text-zinc-500 centered">
                         <User size={40} />

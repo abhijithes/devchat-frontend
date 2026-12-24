@@ -26,10 +26,11 @@ export const removeToken = (): void => {
   localStorage.removeItem(USER);
 };
 
-/** Your id, read from the session. Browsers that signed in long ago have a saved user without one. */
+/** Your id. Browsers that signed in long ago have a saved user without one, so then it comes from the session. */
 export const getMyId = (): string | undefined => {
+  const id = getUserPublicInfo()?.id;
   const token = getToken();
-  if (!token) return undefined;
+  if (id || !token) return id;
   try {
     return jwtDecode<{ id?: string }>(token).id;
   } catch {

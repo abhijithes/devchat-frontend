@@ -11,6 +11,7 @@ import {
 import { LayoutList, MenuIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import type { SignedInUser } from "../types/user";
 import { getToken, getUserPublicInfo } from "../utils/token";
 import { logout } from "../utils/logout";
 import { useSnackBar } from "./snack-bar/snack-bar-context";
@@ -19,21 +20,28 @@ import { useSocket } from "../contexts/SocketBaseContext";
 import { app_icon_path } from "../constant/app_icons";
 import { usePersonalTasks } from "../contexts/PersonalTasksContext";
 
-interface UserInfo {
-  firstName?: string;
-  lastName?: string;
-  email?: string;
-  profilePicture?: string;
-}
+/** Your picture, or the first letter of your name. */
+const MyPicture = ({ user, title, className }: { user: SignedInUser | null; title: string; className: string }) => (
+  <div
+    title={title}
+    className={`w-10 h-10 rounded-full border border-zinc-300 bg-white grid place-items-center ${className}`}
+  >
+    {user?.profilePicture ? (
+      <img
+        src={user.profilePicture}
+        alt={user.firstName}
+        className="w-full h-full object-cover rounded-full aspect-square"
+      />
+    ) : (
+      user?.firstName?.charAt(0).toUpperCase() || "L"
+    )}
+  </div>
+);
 
 const NavBar = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userInfo, setUserInfo] = useState<UserInfo>({
-    email: "",
-    firstName: "",
-    profilePicture: "",
-  });
+  const [isLoggedIn, setIsLoggedIn] = useState(() => !!getToken());
+  const [user] = useState(getUserPublicInfo);
 
   const notificationBoxRef = useRef<HTMLDivElement>(null);
   const [openNotification, setOpenNotification] = useState(false);
@@ -47,16 +55,10 @@ const NavBar = () => {
   const closeMenu = () => setIsOpen(false);
 
   useEffect(() => {
-    setIsLoggedIn(!!getToken());
-    setUserInfo(
-      getUserPublicInfo() || {
-        email: "",
-        firstName: "",
-        profilePicture: "",
-      },
-    );
-    triggerWelcomeToast();
-  }, []);
+    if (sessionStorage.getItem("DEV_CHATX_OPENED_NOS")) return;
+    sessionStorage.setItem("DEV_CHATX_OPENED_NOS", "true");
+    showSnackBar("Welcome to DevChats.io", "success", 3000);
+  }, [showSnackBar]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -70,13 +72,6 @@ const NavBar = () => {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
-  const triggerWelcomeToast = () => {
-    if (!sessionStorage.getItem("DEV_CHATX_OPENED_NOS")) {
-      sessionStorage.setItem("DEV_CHATX_OPENED_NOS", "true");
-      showSnackBar("Welcome to DevChats.io", "success", 3000);
-    }
-  };
 
   const handleLogout = () => {
     if (!confirm("Are you sure you want to logout?")) return;
@@ -98,14 +93,22 @@ const NavBar = () => {
 
           {/* navigation arrows */}
           <div className="flex items-center gap-4">
-            <KeyboardArrowLeft
+            <button
+              type="button"
+              aria-label="Back"
               onClick={() => navigation(-1)}
-              className="h-6 w-6 text-gray-600 cursor-pointer"
-            />
-            <KeyboardArrowRight
+              className="flex text-gray-600 cursor-pointer"
+            >
+              <KeyboardArrowLeft className="h-6 w-6" />
+            </button>
+            <button
+              type="button"
+              aria-label="Forward"
               onClick={() => navigation(1)}
-              className="h-6 w-6 text-gray-600 cursor-pointer"
-            />
+              className="flex text-gray-600 cursor-pointer"
+            >
+              <KeyboardArrowRight className="h-6 w-6" />
+            </button>
           </div>
 
           {/* Desktop Menu */}
@@ -122,12 +125,25 @@ const NavBar = () => {
              </div>
             </li>
 
-            <li title="Personal Tasks Manager" onClick={() => setWindow(true)}>
-              <LayoutList size={18} />
+            <li>
+              <button
+                type="button"
+                title="Personal Tasks Manager"
+                onClick={() => setWindow(true)}
+                className="block cursor-pointer"
+              >
+                <LayoutList size={18} />
+              </button>
             </li>
 
-            <li onClick={() => setOpenNotification((pre) => !pre)}>
-              <button className="text-gray-600 hover:text-zinc-900 relative">
+            <li>
+              <button
+                type="button"
+                aria-label="Notifications"
+                aria-expanded={openNotification}
+                onClick={() => setOpenNotification((pre) => !pre)}
+                className="text-gray-600 hover:text-zinc-900"
+              >
                 {notifications.some((item) => !item.read) ? (
                   <NotificationsActive
                     htmlColor="green"
@@ -136,13 +152,13 @@ const NavBar = () => {
                 ) : (
                   <Notifications />
                 )}
-                <NotificationBox
-                  ref={notificationBoxRef}
-                  opened={openNotification}
-                  closeNotificationBox={() => setOpenNotification(false)}
-                  style="backrop-blur-2xl"
-                />
               </button>
+              <NotificationBox
+                ref={notificationBoxRef}
+                opened={openNotification}
+                closeNotificationBox={() => setOpenNotification(false)}
+                style="text-gray-600"
+              />
             </li>
 
             <li>
@@ -160,20 +176,7 @@ const NavBar = () => {
                   to="/profile"
                   className="text-gray-600 hover:text-zinc-900"
                 >
-                  <div
-                    title="profile page"
-                    className="w-10 h-10 rounded-full border border-zinc-300 bg-white hover:bg-gray-100 text-center text-black grid place-items-center group"
-                  >
-                    {userInfo.profilePicture ? (
-                      <img
-                        src={userInfo.profilePicture}
-                        alt={userInfo.firstName}
-                        className="w-full h-full object-cover rounded-full aspect-square"
-                      />
-                    ) : (
-                      userInfo.firstName.charAt(0).toUpperCase() || "L"
-                    )}
-                  </div>
+                  <MyPicture user={user} title="profile page" className="text-black hover:bg-gray-100" />
                 </Link>
                 <div className="hidden group-hover:block absolute right-0 w-48 bg-white border border-gray-200 rounded shadow-lg z-40">
                   <ul>
@@ -185,11 +188,14 @@ const NavBar = () => {
                         Account
                       </Link>
                     </li>
-                    <li
-                      onClick={handleLogout}
-                      className="block px-4 py-2 text-red-500 hover:bg-gray-100 cursor-pointer"
-                    >
-                      Logout
+                    <li>
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="block w-full text-left px-4 py-2 text-red-500 hover:bg-gray-100 cursor-pointer"
+                      >
+                        Logout
+                      </button>
                     </li>
                   </ul>
                 </div>
@@ -235,8 +241,15 @@ const NavBar = () => {
             </Link>
           </li>
 
-          <li title="Personal Tasks Manager" onClick={() => setWindow(true)}  className="block px-4 py-2 text-gray-700 hover:bg-gray-100 rounded">
+          <li>
+            <button
+              type="button"
+              title="Personal Tasks Manager"
+              onClick={() => setWindow(true)}
+              className="block w-full text-left px-4 py-2 text-gray-700 hover:bg-gray-100 rounded"
+            >
               <TaskAltSharp fontSize={"small"} /> Quick Personal Tasks
+            </button>
           </li>
 
           <li className="relative">
@@ -280,29 +293,19 @@ const NavBar = () => {
                   className="flex items-center gap-3 px-4 py-2 text-gray-700 hover:bg-gray-100 rounded"
                   onClick={closeMenu}
                 >
-                  <div
-                    title="profile"
-                    className="w-10 h-10 rounded-full border border-zinc-300 bg-white grid place-items-center"
-                  >
-                    {userInfo.profilePicture ? (
-                      <img
-                        src={userInfo.profilePicture}
-                        alt={userInfo.firstName}
-                        className="w-full h-full object-cover rounded-full"
-                      />
-                    ) : (
-                      userInfo.firstName.charAt(0).toUpperCase() || "L"
-                    )}
-                  </div>
-                  {userInfo.firstName || "My Account"}
+                  <MyPicture user={user} title="profile" className="" />
+                  {user?.firstName || "My Account"}
                 </Link>
               </li>
 
-              <li
-                onClick={handleLogout}
-                className="px-4 py-2 text-red-500 hover:bg-gray-100 rounded cursor-pointer"
-              >
-                <Logout /> Logout
+              <li>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full text-left px-4 py-2 text-red-500 hover:bg-gray-100 rounded cursor-pointer"
+                >
+                  <Logout /> Logout
+                </button>
               </li>
             </>
           ) : (

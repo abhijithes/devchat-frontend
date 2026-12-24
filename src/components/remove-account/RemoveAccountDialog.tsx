@@ -115,7 +115,7 @@ const RemoveAccountDialog = ({ onClose }: { onClose: () => void }) => {
                             <p>If you always sign in with Google, confirm there instead. This removes your account.</p>
                             <GoogleLogin
                                 text="continue_with"
-                                onSuccess={({ credential }) => removal.mutate({ credential })}
+                                onSuccess={({ credential = "" }) => removal.mutate({ credential })}
                             />
                         </div>
                     )}

@@ -80,19 +80,19 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, ticketId 
     };
 
     // Drag and drop handlers
-    const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    const handleDragOver = (e: React.DragEvent) => {
         e.preventDefault();
         e.stopPropagation();
         setIsDragOver(true);
     };
 
-    const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    const handleDragLeave = (e: React.DragEvent) => {
         e.preventDefault();
         e.stopPropagation();
         setIsDragOver(false);
     };
 
-    const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    const handleDrop = (e: React.DragEvent) => {
         e.preventDefault();
         e.stopPropagation();
         setIsDragOver(false);
@@ -137,14 +137,6 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, ticketId 
         setPreviewUrls((prev) => prev.filter((_, i) => i !== index));
     };
 
-    const handleLabelClick = (e: React.MouseEvent) => {
-        if (selectedFiles.length >= 10) {
-            e.preventDefault();
-            return;
-        }
-        fileInputRef.current?.click();
-    };
-
     return (
         <>
             {/* Upload Icon Button */}
@@ -171,6 +163,7 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, ticketId 
                                 <span className="text-sm text-gray-500">{selectedFiles.length}/10 files</span>
                                 <button
                                     onClick={handleClosePopup}
+                                    aria-label="Close"
                                     className="p-1 hover:bg-gray-100 rounded-full transition-colors"
                                     disabled={loading}
                                 >
@@ -211,11 +204,14 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, ticketId 
                                                             alt={`Preview ${idx + 1}`}
                                                             className="w-full h-full object-cover border rounded"
                                                         />
-                                                        <X
-                                                            className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5 cursor-pointer shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                                                            size={16}
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`Remove ${selectedFiles[idx].name}`}
+                                                            className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5 cursor-pointer shadow-lg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                                                             onClick={() => removeFile(idx)}
-                                                        />
+                                                        >
+                                                            <X size={12} />
+                                                        </button>
                                                         <div className="absolute bottom-0 left-0 right-0 bg-black bg-opacity-50 text-white text-xs p-1 text-center">
                                                             {idx + 1}
                                                         </div>
@@ -227,11 +223,14 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, ticketId 
                                                                 ? selectedFiles[idx].name.substring(0, 15) + "..."
                                                                 : selectedFiles[idx].name}
                                                         </div>
-                                                        <X
-                                                            className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5 cursor-pointer shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                                                            size={16}
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`Remove ${selectedFiles[idx].name}`}
+                                                            className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5 cursor-pointer shadow-lg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                                                             onClick={() => removeFile(idx)}
-                                                        />
+                                                        >
+                                                            <X size={12} />
+                                                        </button>
                                                         <div className="absolute bottom-0 left-0 right-0 bg-black bg-opacity-50 text-white text-xs p-1 text-center">
                                                             {idx + 1}
                                                         </div>
@@ -257,13 +256,15 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, ticketId 
 
                                 {/* Drag and drop area */}
                                 {selectedFiles.length < 10 && (
-                                    <div
+                                    <button
+                                        type="button"
+                                        disabled={loading}
                                         onDragOver={handleDragOver}
                                         onDragLeave={handleDragLeave}
                                         onDrop={handleDrop}
-                                        onClick={handleLabelClick}
-                                        className={`border-2 border-dashed rounded cursor-pointer text-center transition-all ${
-                                            selectedFiles.length >= 10 || loading
+                                        onClick={() => fileInputRef.current?.click()}
+                                        className={`w-full border-2 border-dashed rounded cursor-pointer text-center transition-all ${
+                                            loading
                                                 ? "bg-gray-100 border-gray-300 text-gray-400 cursor-not-allowed"
                                                 : isDragOver
                                                 ? "bg-blue-50 border-blue-400 border-2"
@@ -279,13 +280,13 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, ticketId 
                                                 {isDragOver ? "Drop files here" : "Choose Files"}
                                             </div>
                                             <div className="text-sm text-gray-500">
-                                                {selectedFiles.length >= 10 || loading
-                                                    ? "Maximum files reached or uploading in progress"
+                                                {loading
+                                                    ? "Uploading in progress"
                                                     : "Click to browse or drag and drop files here"}
                                             </div>
                                             <div className="text-xs text-gray-400 mt-2">Supports all file types</div>
                                         </div>
-                                    </div>
+                                    </button>
                                 )}
 
                                 {/* Upload button */}

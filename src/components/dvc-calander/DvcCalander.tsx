@@ -1,60 +1,19 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DayPicker } from "react-day-picker";
-import type { DateRange, Matcher } from "react-day-picker";
 import { Calendar as CalendarIcon, X } from "lucide-react";
 import "react-day-picker/style.css";
 
-type Mode = "single" | "multiple" | "range";
-type Value = Date | Date[] | DateRange | undefined;
-
 interface DvcCalanderProps {
-  mode?: Mode;
-  value?: Value | null;
-  onChange?: (value: Value) => void;
+  value?: Date;
+  onChange: (value: Date | undefined) => void;
   minDate?: Date;
-  maxDate?: Date;
-  disabled?: boolean | Matcher | Matcher[];
   placeholder?: string;
-  className?: string;
-  numberOfMonths?: number;
 }
 
-const formatDisplay = (value: Value | null | undefined): string => {
-  if (!value) return "";
-  if (value instanceof Date) {
-    return value.toLocaleDateString(undefined, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  }
-  if (Array.isArray(value)) {
-    return `${value.length} date${value.length === 1 ? "" : "s"}`;
-  }
-  if ("from" in value && value.from) {
-    const to = value.to ? ` – ${value.to.toLocaleDateString()}` : "";
-    return `${value.from.toLocaleDateString()}${to}`;
-  }
-  return "";
-};
-
-const DvcCalander: React.FC<DvcCalanderProps> = ({
-  mode = "single",
-  value,
-  onChange,
-  minDate,
-  maxDate,
-  disabled = false,
-  placeholder = "Pick a date",
-  className = "",
-  numberOfMonths = 1,
-}) => {
+/** Picks one day. */
+const DvcCalander = ({ value, onChange, minDate, placeholder = "Pick a date" }: DvcCalanderProps) => {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
-
-  const [internal, setInternal] = useState<Value>(undefined);
-  const isControlled = value !== undefined;
-  const selected = isControlled ? (value ?? undefined) : internal;
 
   // Close on outside click
   useEffect(() => {
@@ -78,30 +37,10 @@ const DvcCalander: React.FC<DvcCalanderProps> = ({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const handleSelect = (next: any) => {
-    if (!isControlled) setInternal(next);
-    onChange?.(next);
-    // Auto-close in single mode
-    if (mode === "single") setOpen(false);
-  };
-
-  // Combine disabled + min/max into a matcher array
-  const combinedDisabled: Matcher[] = [
-    ...(Array.isArray(disabled) ? disabled : disabled ? [disabled] : []),
-    ...(minDate ? [{ before: minDate }] : []),
-    ...(maxDate ? [{ after: maxDate }] : []),
-  ];
-
-  const clear = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!isControlled) setInternal(undefined);
-    onChange?.(undefined);
-  };
-
-  const display = formatDisplay(selected);
+  const display = value?.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 
   return (
-    <div ref={wrapperRef} className={`relative ${className}`}>
+    <div ref={wrapperRef} className="relative">
       <button
         type="button"
         onClick={() => setOpen((p) => !p)}
@@ -112,28 +51,31 @@ const DvcCalander: React.FC<DvcCalanderProps> = ({
                    outline-none transition-all"
       >
         <CalendarIcon size={14} className="text-zinc-400 shrink-0" />
-        <span className={`flex-1 truncate ${display ? "text-zinc-700" : "text-zinc-400"}`}>
+        <span className={`flex-1 truncate ${display ? "text-zinc-700 pr-5" : "text-zinc-400"}`}>
           {display || placeholder}
         </span>
-        {display && (
-          <span
-            onClick={clear}
-            className="p-0.5 rounded hover:bg-zinc-200 text-zinc-400 hover:text-zinc-700"
-            aria-label="Clear date"
-          >
-            <X size={12} />
-          </span>
-        )}
       </button>
+      {display && (
+        <button
+          type="button"
+          onClick={() => onChange(undefined)}
+          className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-zinc-200 text-zinc-400 hover:text-zinc-700"
+          aria-label="Clear date"
+        >
+          <X size={12} />
+        </button>
+      )}
 
       {open && (
         <div className="absolute -top-[800%] z-50 mt-1 p-3 bg-white rounded-xl ring-1 ring-zinc-200 shadow-lg">
           <DayPicker
-            mode={mode as any}
-            selected={selected as any}
-            onSelect={handleSelect}
-            disabled={combinedDisabled}
-            numberOfMonths={numberOfMonths}
+            mode="single"
+            selected={value}
+            onSelect={(day) => {
+              onChange(day);
+              setOpen(false);
+            }}
+            disabled={minDate && { before: minDate }}
             showOutsideDays
             fixedWeeks
             weekStartsOn={1}

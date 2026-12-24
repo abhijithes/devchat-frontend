@@ -91,16 +91,8 @@ export const TaskForm: React.FC<TaskFormProps> = ({ onSubmit, onClose, initialDa
                     <label className="text-sm text-gray-600">Assignee</label>
                     <FindUser
                         users={members}
-                        selectType="single"
-                        onUserSelect={(user: any) => {
-                            setTask((prev) => ({
-                                ...prev,
-                                assignee: { _id: user?._id, email: user?.email },
-                            }));
-                        }}
-                        activeStyle="bg-zinc-300"
-                        inputStyle="bg-gray-50 rounded-lg"
-                        defaultValue={task.assignee.email ?? ""}
+                        onUserSelect={({ _id, email }) => setTask((prev) => ({ ...prev, assignee: { _id, email } }))}
+                        defaultValue={task.assignee.email}
                     />
                 </div>
             </div>

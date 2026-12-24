@@ -2,7 +2,7 @@ import { ArrowLeft, Phone } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useCall } from "../../contexts/CallContext";
 import type { ChatsListType } from "../../types/chat";
-import GroupIcon from "../userIcon/groupIcon";
+import Avatar from "../userIcon/Avatar";
 import UserIcon from "../userIcon/usericon";
 
 const BackButton = () => {
@@ -22,7 +22,7 @@ const GroupHeader = ({ chat, isOnline }: { chat: ChatsListType; isOnline: boolea
     <div className="flex  items-center justify-between gap-2 md:gap-4  border-b border-zinc-300 py-2 md:py-3">
         <div className=" flex  items-center gap-2 md:gap-4  ">
             <BackButton />
-            <GroupIcon groupName={chat.name ?? ""} style="w-11 h-11 md:w-12 md:h-12" />
+            <Avatar name={chat.name} style="w-11 h-11 md:w-12 md:h-12" />
             <div className="flex flex-col -gap-1">
                 <div className="flex gap-0 md:gap-2">
                     <h2 className="text-base md:text-lg font-medium">{chat.name}</h2>

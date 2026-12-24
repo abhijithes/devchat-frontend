@@ -1,6 +1,6 @@
 import { endpoints } from "../constant/constant";
 import api from "../utils/axios";
-import { getUserPublicInfo } from "../utils/token";
+import { getMyId } from "../utils/token";
 
 /** `undefined` comes from a server that doesn't know the setting yet. */
 interface AccountSettings {
@@ -17,7 +17,7 @@ export interface RemovalPlan {
 /** Proof that it is really this person: the password, or a fresh answer from Google. */
 export type Confirmation = { password: string } | { credential: string };
 
-const myId = (): string => getUserPublicInfo()?.id;
+const myId = (): string => getMyId() ?? "";
 
 export const getAccountSettings = async (): Promise<AccountSettings> => {
     const { data } = await api.get<AccountSettings>(endpoints.getUserById(myId()));

@@ -162,7 +162,11 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                     onChange={(e) => setDescription(e.target.value)}
                     disabled={!focusDescription}
                 ></textarea>
-                <button onClick={() => setFocusDescription(!focusDescription)} className="mt-2">
+                <button
+                    aria-label="Edit description"
+                    onClick={() => setFocusDescription(!focusDescription)}
+                    className="mt-2"
+                >
                     <Pencil size={20} />
                 </button>
             </div>
@@ -289,10 +293,7 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                             ? (comment) => handleEdit(selectedComment._id, comment)
                             : (comment) => handleAddComment(comment)
                     }
-                    onClose={() => {
-                        setSelectedComment(null);
-                        setIsCommentShown(false);
-                    }}
+                    onClose={closeCommentForm}
                     isVisible={isCommentShow}
                     pre_comment={selectedComment?.comment}
                     isUpdate={!!selectedComment}
@@ -300,10 +301,11 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                 <div className="w-full flex items-center justify-between">
                     <h1 className="sub-heading">Comments</h1>
                     <button
-                        onClick={() => setIsCommentShown(!isCommentShow)}
+                        onClick={() => (isCommentShow ? closeCommentForm() : setIsCommentShown(true))}
+                        aria-label={isCommentShow ? "Close the comment form" : undefined}
                         className={`${isCommentShow ? "input-grad-btn-cancel" : " input-grad-btn"}`}
                     >
-                        {isCommentShow ? <X onClick={() => setSelectedComment(null)} /> : "New"}
+                        {isCommentShow ? <X /> : "New"}
                     </button>
                 </div>
                 <div className="mt-8">
@@ -325,7 +327,10 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                                             </p>
                                             {comment.creator?._id === user?.id && (
                                                 <div className="flex">
-                                                    <div
+                                                    <button
+                                                        type="button"
+                                                        aria-label="Edit comment"
+                                                        className="cursor-pointer"
                                                         onClick={() => {
                                                             setSelectedComment(comment);
                                                             setIsCommentShown(true);
@@ -335,13 +340,18 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                                                             fontSize="small"
                                                             className="text-zinc-400 hover:text-black"
                                                         />
-                                                    </div>
-                                                    <div onClick={() => handleDelete(comment._id)}>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        aria-label="Delete comment"
+                                                        className="cursor-pointer"
+                                                        onClick={() => handleDelete(comment._id)}
+                                                    >
                                                         <Delete
                                                             fontSize="small"
                                                             className="text-zinc-400 hover:text-black"
                                                         />
-                                                    </div>
+                                                    </button>
                                                 </div>
                                             )}
                                         </div>

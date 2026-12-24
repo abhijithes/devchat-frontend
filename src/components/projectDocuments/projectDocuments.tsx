@@ -8,7 +8,6 @@ import { useSnackBar } from "../snack-bar/snack-bar-context";
 interface DocumentProps {
     documents?: StoredDocument[];
     className?: string;
-    maxColumns?: number;
     /** Of the project or task that holds them. */
     id: string;
     refetch: () => void;

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Check, Copy, LoaderCircle, RefreshCcw, Sparkles } from "lucide-react";
 import { runAiTask, type RunAiTaskResponse } from "../../services/ai";
+import { errorMessage } from "../../utils/error-message";
 import CodeMessage from "./CodeMessage";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 
@@ -23,7 +24,7 @@ const AiMessageDialog: React.FC<AiMessageDialogProps> = ({ opened, messageConten
     const trimmedMessage = messageContent.trim();
     const reviewKey = `${messageId ?? "no-message-id"}:${roomId ?? "no-room-id"}:${trimmedMessage}`;
 
-    const fetchReview = async (forceRefresh = false) => {
+    const fetchReview = useCallback(async (forceRefresh = false) => {
         if (!trimmedMessage) {
             setResult(null);
             setError("");
@@ -64,24 +65,24 @@ const AiMessageDialog: React.FC<AiMessageDialogProps> = ({ opened, messageConten
 
             cacheRef.current.set(reviewKey, response);
             setResult(response);
-        } catch (requestError: any) {
+        } catch (requestError) {
             if (requestIdRef.current !== currentRequestId) {
                 return;
             }
 
             setResult(null);
-            setError(requestError?.response?.data?.message || "Unable to generate an AI review right now.");
+            setError(errorMessage(requestError, "Unable to generate an AI review right now."));
         } finally {
             if (requestIdRef.current === currentRequestId) {
                 setLoading(false);
             }
         }
-    };
+    }, [trimmedMessage, reviewKey, messageId, roomId]);
 
     useEffect(() => {
         if (!opened) return;
         void fetchReview();
-    }, [opened, reviewKey]);
+    }, [opened, fetchReview]);
 
     const handleCopyRewrittenCode = async () => {
         if (!result?.result.rewrittenCode) return;

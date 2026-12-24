@@ -18,7 +18,7 @@ import { ArrowUpDown } from "lucide-react";
 
 type Pin = PinnedProject & { project: ProjectSummary };
 
-export const Pinnedprojects = ({ user, handleChange }: { user: Profile; handleChange: () => void }) => {
+export const Pinnedprojects = ({ user, handleChange }: { user: Profile; handleChange: () => Promise<unknown> }) => {
     const [showPinProjects, setShowPinProjects] = useState(false);
     const [pins, setPins] = useState<Pin[]>([]);
     useEffect(() => {
@@ -30,7 +30,8 @@ export const Pinnedprojects = ({ user, handleChange }: { user: Profile; handleCh
 
     const handleDrahend = async (e: DragEndEvent) => {
         const { active, over } = e;
-        if (active.id === over.id) return;
+        // Dropped beside the list, or where it was
+        if (!over || active.id === over.id) return;
 
         const newPins = arrayMove(pins, getPos(active.id.toString()), getPos(over.id.toString()));
         setPins(newPins);
@@ -50,10 +51,6 @@ export const Pinnedprojects = ({ user, handleChange }: { user: Profile; handleCh
         })
     );
 
-    const refetch = () => {
-        handleChange();
-    };
-
     return (
         <div className="pinned-projects w-full p-3 mx-auto  border border-zinc-100 mt-3 rounded ">
             <div className="flex justify-between items-end px-2 ">
@@ -68,7 +65,7 @@ export const Pinnedprojects = ({ user, handleChange }: { user: Profile; handleCh
                 </button>
             </div>
             <div className="projects w-full min-h-60 centered mt-5 ">
-                {(pins.length ?? 0) === 0 ? (
+                {pins.length === 0 ? (
                     <p>No Pinned Projects</p>
                 ) : (
                     <DndContext sensors={sensors} onDragEnd={handleDrahend} collisionDetection={closestCorners}>
@@ -92,7 +89,7 @@ export const Pinnedprojects = ({ user, handleChange }: { user: Profile; handleCh
                 )}
             </div>
             {showPinProjects && (
-                <SearchProjects setShowPinProjects={setShowPinProjects} user={user} refetch={refetch} />
+                <SearchProjects onClose={() => setShowPinProjects(false)} user={user} refetch={handleChange} />
             )}
         </div>
     );

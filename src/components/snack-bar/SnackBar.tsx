@@ -1,7 +1,7 @@
 import { Info } from "lucide-react";
 import "./snackbar.css";
-import UserIcon from "../userIcon/usericon";
-import { useNavigate } from "react-router-dom";
+import Avatar from "../userIcon/Avatar";
+import { Link } from "react-router-dom";
 import type { BaseUserInfo } from "../../constant/types";
 import { appPath } from "../../utils/appPath";
 
@@ -15,10 +15,6 @@ interface Props {
 }
 
 const SnackBar = ({ message, type, user, navigationPath }: Props) => {
-  const navigate = useNavigate();
-  const handleNavigate = () => {
-    if (navigationPath) navigate(appPath(navigationPath));
-  };
   const baseClasses =
     "w-[90%] md:w-max fixed text-base flex  items-center justify-start gap-2 px-4 py-2 rounded  border border-zinc-300 shadow-2xl z-[9999] snack-show transition-all duration-300";
 
@@ -36,17 +32,22 @@ const SnackBar = ({ message, type, user, navigationPath }: Props) => {
   const positionClasses = "top-10 left-1/2 -translate-x-1/2";
 
   return (
-    <div
-      className={`${baseClasses} ${typeClasses} ${positionClasses}`}
-      onClick={handleNavigate}
-    >
+    <div role="status" className={`${baseClasses} ${typeClasses} ${positionClasses}`}>
       {user && (
         <div className="w-full flex gap-2  items-center justify-start">
-          <UserIcon user={user} style="w-8 h-8" />
+          <Avatar name={user.firstName} picture={user.profilePicture} style="w-8 h-8" />
           <p>{user.email}</p>
         </div>
       )}
-      {type !== "drop-notification" && <Info />} {message}
+      {type !== "drop-notification" && <Info />}{" "}
+      {navigationPath ? (
+        // The whole box can be clicked.
+        <Link to={appPath(navigationPath)} className="before:absolute before:inset-0">
+          {message}
+        </Link>
+      ) : (
+        message
+      )}
     </div>
   );
 };

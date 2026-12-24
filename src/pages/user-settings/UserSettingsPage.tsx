@@ -49,8 +49,8 @@ const UserSettingsPage = () => {
     }
   }, []);
 
-  const hanldeChangeNotificationSound = (id) => {
-    localStorage.setItem("DEV_CHATS_NOTI_SOUND", id.toString());
+  const hanldeChangeNotificationSound = (id: string) => {
+    localStorage.setItem("DEV_CHATS_NOTI_SOUND", id);
 
     setSelectedSound(Number(id));
     const selected = NotificationSounds.find(

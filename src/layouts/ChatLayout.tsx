@@ -1,11 +1,10 @@
 import { Outlet, useNavigate, useParams } from "react-router-dom";
-import UserIcon from "../components/userIcon/usericon";
+import { CollapsedChatRow, ExpandedChatRow, MobileChatRow } from "../components/chats/ChatRow";
 import ChatSideBar from "../components/chats/ChatSideBar";
+import { useSidebarExpanded } from "../components/chats/sidebarPreference";
 import { useUsersInChat } from "../contexts/chatListContext";
 import type { ChatsListType } from "../types/chat";
-import { useEffect, useState } from "react";
-import GroupIcon from "../components/userIcon/groupIcon";
-import { getSidebarExpanded } from "../components/chats/ChatSettings";
+import { useEffect } from "react";
 
 /** Stands in for the chat list when there is nothing to list. */
 const EmptyChatList = ({ failed }: { failed: boolean }) => (
@@ -16,37 +15,32 @@ const EmptyChatList = ({ failed }: { failed: boolean }) => (
 
 const ChatLayout: React.FC = () => {
     const navigate = useNavigate();
-    const path = useParams();
+    const { id: openChatId } = useParams();
     const { usersInChat, setActiveChat, onlineUsers, isLoadingChats, isChatListError } = useUsersInChat();
-    const [roomId, setRoomId] = useState<string | undefined>(path.roomId);
-
-    const [sidebarExpanded, setSidebarExpanded] = useState(getSidebarExpanded);
+    const sidebarExpanded = useSidebarExpanded();
 
     useEffect(() => {
-        const handler = () => setSidebarExpanded(getSidebarExpanded());
-        window.addEventListener("sidebarPreferenceChanged", handler);
-        return () => window.removeEventListener("sidebarPreferenceChanged", handler);
-    }, []);
-
-    useEffect(() => {
-        if (!path.roomId && usersInChat.length > 0) {
-            setRoomId(path.id);
-            setActiveChat(usersInChat.find((chat) => chat.roomId === path.id) || null);
+        if (usersInChat.length > 0) {
+            setActiveChat(usersInChat.find((chat) => chat.roomId === openChatId) ?? null);
         }
-    }, [path, usersInChat]);
+    }, [openChatId, usersInChat, setActiveChat]);
 
     // Leaving the chats closes the open one. Otherwise the server takes its
     // messages as seen here, and no notification is sent for them.
     useEffect(() => () => setActiveChat(null), [setActiveChat]);
 
-    const handleUserClick = (chat: ChatsListType) => {
-        navigate(`/chat/${chat.roomId}`);
-        if (chat.hasUnread) {
+    const rowProps = (chat: ChatsListType) => ({
+        chat,
+        isOnline: onlineUsers.includes(chat.user._id),
+        isOpen: chat.roomId === openChatId,
+        onOpen: () => {
+            // The number of unread messages goes at once. The server hears it from the open chat.
             chat.hasUnread = false;
-        }
-    };
+            navigate(`/chat/${chat.roomId}`);
+        },
+    });
 
-    const isMobileView = !path.id;
+    const isMobileView = !openChatId;
     const isEmpty = !isLoadingChats && usersInChat.length === 0;
 
     return (
@@ -93,67 +87,7 @@ const ChatLayout: React.FC = () => {
                                   </div>
                               </div>
                           ))
-                        : usersInChat.map((chat, index) => (
-                              <div
-                                  key={index}
-                                  onClick={() => handleUserClick(chat)}
-                                  className={`flex items-center gap-3 cursor-pointer px-4 py-2 transition-colors hover:bg-zinc-100 ${
-                                      roomId == chat.roomId ? "bg-zinc-100" : ""
-                                  }`}
-                              >
-                                  <div className="relative shrink-0">
-                                      {chat.hasUnread && (
-                                          <div className="w-5 h-5 text-black bg-green-400 border-2 border-white rounded-full centered absolute right-0 -top-1 z-30">
-                                              <span className="text-xs">
-                                                  {chat.unreadCount < 10 ? (
-                                                      chat.unreadCount
-                                                  ) : (
-                                                      <span className="text-[9.5px] relative block">10+</span>
-                                                  )}
-                                              </span>
-                                          </div>
-                                      )}
-                                      <div
-                                          className={`w-2 h-2 ${
-                                              onlineUsers?.includes(chat.user._id) && chat.type !== "group"
-                                                  ? "bg-green-500"
-                                                  : "hidden"
-                                          } absolute bottom-0 left-0 z-5 rounded-full`}
-                                      />
-                                      {chat.type === "private" ? (
-                                          <UserIcon
-                                              user={chat.user}
-                                              style={`w-14 h-14 ${
-                                                  onlineUsers?.includes(chat.user._id) ? "ring-green-400 ring-2" : ""
-                                              }`}
-                                          />
-                                      ) : (
-                                          <GroupIcon style="w-14 h-14" groupName={chat.name} />
-                                      )}
-                                  </div>
-                                  <div className="flex-1 min-w-0">
-                                      <div className="flex items-center justify-between">
-                                          <p
-                                              className={`text-base font-medium truncate ${chat.hasUnread ? "font-bold" : ""}`}
-                                          >
-                                              {chat.type === "private"
-                                                  ? `${chat.user.firstName} ${chat.user.lastName || ""}`
-                                                  : chat.name || "Group"}
-                                          </p>
-                                          {chat.lastMessageTime && (
-                                              <span className="text-[12px] text-zinc-400 shrink-0 ml-2">
-                                                  {chat.lastMessageTime}
-                                              </span>
-                                          )}
-                                      </div>
-                                      <p
-                                          className={`text-[13px] truncate ${chat.hasUnread ? "text-zinc-800 font-medium" : "text-zinc-500"}`}
-                                      >
-                                          {(chat.lastMessage as any)?.text || "No messages yet"}
-                                      </p>
-                                  </div>
-                              </div>
-                          ))}
+                        : usersInChat.map((chat) => <MobileChatRow key={chat.roomId} {...rowProps(chat)} />)}
                 </div>
             </div>
 
@@ -195,98 +129,13 @@ const ChatLayout: React.FC = () => {
                             ))
                         )
                     ) : (
-                        usersInChat.map((chat, index) => (
-                            <div key={index}>
-                                {sidebarExpanded ? (
-                                    /* Expanded: avatar + name + last message */
-                                    <div
-                                        onClick={() => handleUserClick(chat)}
-                                        className={`flex items-center gap-3 cursor-pointer rounded-lg p-2 transition-colors hover:bg-zinc-200 ${
-                                            roomId == chat.roomId ? "bg-zinc-200" : ""
-                                        }`}
-                                    >
-                                        <div className="relative shrink-0">
-                                            {chat.hasUnread && (
-                                                <div className="w-5 h-5 text-black bg-green-400 border-2 border-white rounded-full centered absolute right-0 -top-1 z-30">
-                                                    <span className="text-xs">
-                                                        {chat.unreadCount < 10 ? (
-                                                            chat.unreadCount
-                                                        ) : (
-                                                            <span className="text-[9.5px] relative block">10+</span>
-                                                        )}
-                                                    </span>
-                                                </div>
-                                            )}
-                                            <div
-                                                className={`w-2 h-2 ${
-                                                    onlineUsers?.includes(chat.user._id) && chat.type !== "group"
-                                                        ? "bg-green-500"
-                                                        : "hidden"
-                                                } absolute bottom-0 left-0 z-5 rounded-full`}
-                                            />
-                                            {chat.type === "private" ? (
-                                                <UserIcon
-                                                    user={chat.user}
-                                                    style={`w-11 h-11 ${
-                                                        onlineUsers?.includes(chat.user._id) ? "ring-green-400 ring-2" : ""
-                                                    }`}
-                                                />
-                                            ) : (
-                                                <GroupIcon style="w-11 h-11" groupName={chat.name} />
-                                            )}
-                                        </div>
-                                        <div className="flex-1 min-w-0 overflow-hidden">
-                                            <p className="text-sm font-medium truncate">
-                                                {chat.type === "private"
-                                                    ? `${chat.user.firstName} ${chat.user.lastName || ""}`
-                                                    : chat.name || "Group"}
-                                            </p>
-                                            <p className="text-xs text-zinc-500 truncate">
-                                                {(chat.lastMessage as any)?.text || "No messages yet"}
-                                            </p>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    /* Collapsed: avatars only */
-                                    <div className="w-max h-max mb-4 ml-5 p-[0.10px] flex justify-center shadow-xl rounded-full relative">
-                                        {chat.hasUnread && (
-                                            <div className="w-5 h-5 text-black bg-green-400 border-2 border-white rounded-full centered absolute right-0 -top-1 z-30">
-                                                <span className="text-xs">
-                                                    {chat.unreadCount < 10 ? (
-                                                        chat.unreadCount
-                                                    ) : (
-                                                        <span className="text-[9.5px] relative block">10+</span>
-                                                    )}
-                                                </span>
-                                            </div>
-                                        )}
-                                        <div
-                                            className={`w-2 h-2 ${
-                                                onlineUsers?.includes(chat.user._id) && chat.type !== "group"
-                                                    ? "bg-green-500"
-                                                    : "hidden"
-                                            } absolute bottom-0 left-0 z-5 rounded-full`}
-                                        />
-                                        {chat.type === "private" ? (
-                                            <UserIcon
-                                                onClick={() => handleUserClick(chat)}
-                                                user={chat.user}
-                                                style={`w-14 h-14 ${roomId == chat.roomId ? "ring-2 ring-zinc-400" : ""}
-                    ${onlineUsers?.includes(chat.user._id) ? "ring-green-400 ring-2" : ""}
-                    active:ring-2 active:ring-violet-500 active:scale-95 cursor-pointer`}
-                                            />
-                                        ) : (
-                                            <GroupIcon
-                                                style={`w-14 h-14 ${roomId == chat.roomId ? "ring-2 ring-zinc-400" : ""}
-                    active:ring-2 active:ring-violet-500 active:scale-95 cursor-pointer`}
-                                                groupName={chat.name}
-                                                onClick={() => handleUserClick(chat)}
-                                            />
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-                        ))
+                        usersInChat.map((chat) =>
+                            sidebarExpanded ? (
+                                <ExpandedChatRow key={chat.roomId} {...rowProps(chat)} />
+                            ) : (
+                                <CollapsedChatRow key={chat.roomId} {...rowProps(chat)} />
+                            ),
+                        )
                     )}
                 </div>
             </aside>
