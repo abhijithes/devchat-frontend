@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import { endpoints } from "../constant/constant";
 import { sendOtp, signInWithGoogle, verifyOtp } from "../services/auth-service";
@@ -17,7 +16,6 @@ type AuthResponse = {
 };
 
 const AuthForm: React.FC = () => {
-    const navigate = useNavigate();
     const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
     const googleButtonWrapperRef = useRef<HTMLDivElement>(null);
     const [isLogin, setIsLogin] = useState(true);
@@ -38,6 +36,8 @@ const AuthForm: React.FC = () => {
     const [success, setSuccess] = useState("");
     const [otpVisible, setOtpVisible] = useState(false);
     const [verified, setVerified] = useState(false);
+    // Proof from the server that this email was verified. Sign-up sends it along.
+    const [verificationToken, setVerificationToken] = useState("");
 
     const { showSnackBar } = useSnackBar();
 
@@ -74,7 +74,8 @@ const AuthForm: React.FC = () => {
             localStorage.setItem("DEV_CHATX_USER_URD", JSON.stringify(publicData));
         }
 
-        navigate("/");
+        // A full page load, so everything starts with the new account's token.
+        window.location.assign("/");
     };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -82,6 +83,12 @@ const AuthForm: React.FC = () => {
             ...prev,
             [e.target.name]: e.target.value,
         }));
+        // Another email has to be verified again
+        if (e.target.name === "email") {
+            setOtpVisible(false);
+            setVerified(false);
+            setVerificationToken("");
+        }
     };
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -99,7 +106,7 @@ const AuthForm: React.FC = () => {
         setLoading(true);
         try {
             const endpoint = isLogin ? endpoints.login : endpoints.register;
-            const payload = isLogin ? { email, password } : { firstName, lastName, email, password };
+            const payload = isLogin ? { email, password } : { firstName, lastName, email, password, verificationToken };
 
             const response = await fetch(endpoint, {
                 method: "POST",
@@ -190,6 +197,7 @@ const AuthForm: React.FC = () => {
                 setSuccess("Your OTP was verified successfully!");
                 setOtpVisible(false);
                 setVerified(true);
+                setVerificationToken(response.data?.verificationToken ?? "");
             } else {
                 setError("Invalid or expired OTP. Please try again.");
             }

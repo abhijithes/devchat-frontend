@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { removeToken } from "../../utils/token";
+import { logout } from "../../utils/logout";
 import { NotificationSounds } from "../../constant/audio-files";
 
 const themes = ["Light", "Dark", "System Default"];
@@ -10,7 +10,7 @@ const UserSettingsPage = () => {
   const [activeStatus, setActiveStatus] = useState(true);
 
   const handleLogout = () => {
-    removeToken();
+    logout();
   };
 
   const handleRemoveAccount = () => {

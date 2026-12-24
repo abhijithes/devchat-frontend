@@ -63,10 +63,9 @@ const AddProject: React.FC<AddProjectProps> = ({ onClose, initialData }) => {
         queryFn: async () => {
             if (!searchTerm.trim()) return [];
 
-            const response = await fetch(`${endpoints.searchUser}/${id}?search=${encodeURIComponent(searchTerm)}`);
-            if (!response.ok) throw new Error("Failed to fetch users");
-
-            const data: User[] = await response.json();
+            const { data } = await api.get<User[]>(
+                `${endpoints.searchUser}/${id}?search=${encodeURIComponent(searchTerm)}`
+            );
 
             // Filter out already selected users and invalid data
             return data

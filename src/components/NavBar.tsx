@@ -11,8 +11,8 @@ import {
 import { LayoutList, MenuIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getToken, getUserPublicInfo, removeToken } from "../utils/token";
-import { useQueryClient } from "@tanstack/react-query";
+import { getToken, getUserPublicInfo } from "../utils/token";
+import { logout } from "../utils/logout";
 import { useSnackBar } from "./snack-bar/snack-bar-context";
 import NotificationBox from "./notification-box/NotificationBox";
 import { useSocket } from "../contexts/SocketBaseContext";
@@ -40,7 +40,6 @@ const NavBar = () => {
   const { notifications } = useSocket();
 
   const navigation = useNavigate();
-  const queryClient = useQueryClient();
   const { showSnackBar } = useSnackBar();
   const { setWindow } = usePersonalTasks();
 
@@ -81,11 +80,9 @@ const NavBar = () => {
 
   const handleLogout = () => {
     if (!confirm("Are you sure you want to logout?")) return;
-    removeToken();
     setIsLoggedIn(false);
     closeMenu();
-    navigation("/login");
-    queryClient.invalidateQueries({ queryKey: ["projects"] });
+    logout();
   };
 
   return (

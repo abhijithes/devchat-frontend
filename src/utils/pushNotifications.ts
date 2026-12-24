@@ -111,8 +111,11 @@ export async function subscribeToPush(token: string): Promise<boolean> {
  */
 export async function unsubscribeFromPush(token: string): Promise<boolean> {
     try {
-        const registration = await navigator.serviceWorker.ready;
-        const subscription = await registration.pushManager.getSubscription();
+        if (!isPushSupported()) return true;
+
+        // Not serviceWorker.ready: that never answers when no worker was registered.
+        const registration = await navigator.serviceWorker.getRegistration("/");
+        const subscription = await registration?.pushManager.getSubscription();
 
         if (!subscription) return true;
 
