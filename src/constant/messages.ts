@@ -17,11 +17,15 @@ export interface Message {
         duration?: number;
         waveform?: number[];
     }[];
-    status: "sent" | "delivered" | "seen";
     readby: string[];
     isEdited?: boolean;
     messageType: "text" | "code" | "voice" | "call";
-    createdAt?: Date;
+    /** The app's own name for a message until it is saved. */
+    clientId?: string;
+    /** Only while the server doesn't have the message. */
+    state?: "sending" | "failed";
+    failure?: string;
+    createdAt?: Date | string;
     updatedAt?: Date;
 }
 
@@ -77,7 +81,6 @@ export interface ChatItem {
     files?: Message["files"];
     // call log specific
     callLog?: CallRecord;
-    status?: Message["status"];
     readby?: string[];
     isEdited?: boolean;
 }

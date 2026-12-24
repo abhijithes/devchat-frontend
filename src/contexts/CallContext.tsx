@@ -14,7 +14,8 @@ import type { BaseUserInfo } from "../constant/types";
 import { useSocket } from "./SocketBaseContext";
 import { useUsersInChat, type ChatsListType } from "./chatListContext";
 import { createCallLog } from "../services/chat-service";
-import type { CallRecord as FrontendCallRecord } from "../constant/messages";
+import { getUserPublicInfo } from "../utils/token";
+import type { CallRecord } from "../constant/messages";
 
 
 export type CallState =
@@ -48,46 +49,19 @@ interface CallContextType {
   isMuted: boolean;
   isIncoming: boolean;
   error: string | null;
+  /** The connection was lost for a moment, and the call waits for it to come back. */
+  isReconnecting: boolean;
   localStream: MediaStream | null;
   remoteStream: MediaStream | null;
-  startedAt: string | null;
-  endedAt: string | null;
-  activeDurationSec: number;
   startCall: (user: BaseUserInfo, roomId: string, kind?: CallKind) => Promise<void>;
   acceptCall: () => Promise<void>;
   rejectCall: () => void;
   endCall: () => void;
   toggleMute: () => void;
   clearError: () => void;
-  saveCallLog: (status: CallRecord["status"], endedBy: "self" | "peer" | "timeout" | "system") => Promise<void>;
+  /** The last call, once it is saved, so that an open chat can show it. */
   latestCallLog: CallRecord | null;
 }
-
-/** Call record surfaced after a call ends so the chat window can persist it. */
-export interface CallRecord {
-  _id?: string;
-  roomId: string;
-  callId: string;
-  kind: CallKind;
-  callerId: CallPeer;
-  peerId: CallPeer;
-  direction: "outgoing" | "incoming";
-  status: CallRecordStatus;
-  durationSec?: number;
-  startedAt: string;
-  endedAt: string;
-  endedBy: "self" | "peer" | "timeout" | "system";
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export type CallRecordStatus =
-  | "connected"
-  | "missed"
-  | "declined"
-  | "cancelled"
-  | "ended-while-connecting"
-  | "error";
 
 /** Payloads as emitted by the backend socket layer. */
 interface CallInvitePayload {
@@ -120,6 +94,12 @@ const CallContext = createContext<CallContextType | undefined>(undefined);
 const FALLBACK_ICE_SERVERS: RTCIceServer[] = [
   { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
 ];
+
+// How long a call waits for a lost connection. Browsers often recover by themselves.
+const RECONNECT_MS = 10_000;
+
+/** How a call ended, for the call history. */
+type CallOutcome = Pick<CallRecord, "status" | "endedBy">;
 
 const createCallId = (): string =>
   typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -190,23 +170,18 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
   const roomIdRef = useRef<string | null>(null);
   const stateRef = useRef<CallState>("idle");
   const kindRef = useRef<CallKind>("audio");
+  const isIncomingRef = useRef(false);
+  const startedAtRef = useRef<Date | null>(null);
+  const connectedAtRef = useRef<Date | null>(null);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const chatsRef = useRef<ChatsListType[]>(usersInChat);
   useEffect(() => {
     chatsRef.current = usersInChat;
   }, [usersInChat]);
 
-  const [latestCallLog, setLatestCallLog] = useState<FrontendCallRecord | null>(null);
-  const [endedAt, setEndedAt] = useState<string | null>(null);
-  const [startedAt, setStartedAt] = useState<string | null>(null);
-  const [activeDurationSec, setActiveDurationSec] = useState(0);
-
-  const localUserId = typeof window !== "undefined" ? (window as any).__DEVCHAT_USER_ID__ : undefined;
-
-  const isLocalUserId = useCallback(
-    (id: string) => typeof localUserId === "string" && localUserId === id,
-    [localUserId],
-  );
+  const [latestCallLog, setLatestCallLog] = useState<CallRecord | null>(null);
+  const [isReconnecting, setIsReconnecting] = useState(false);
 
   const setPhase = useCallback((next: CallState) => {
     stateRef.current = next;
@@ -245,6 +220,11 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
 
     if (audioRef.current) audioRef.current.srcObject = null;
 
+    clearTimeout(reconnectTimerRef.current);
+    setIsReconnecting(false);
+
+    startedAtRef.current = null;
+    connectedAtRef.current = null;
     callIdRef.current = null;
     peerIdRef.current = null;
     roomIdRef.current = null;
@@ -257,15 +237,53 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
     // can still say who called; they are cleared when the call is dismissed.
   }, []);
 
-  /** Tears the call down locally and optionally tells the peer why. */
+  /**
+   * Saves the running call to the history. Both sides do, in case one is gone,
+   * and the server keeps the first report. Call it before teardown().
+   */
+  const saveCallLog = useCallback(async ({ status, endedBy }: CallOutcome) => {
+    const roomId = roomIdRef.current;
+    const callId = callIdRef.current;
+    const otherId = peerIdRef.current;
+    const myId = getUserPublicInfo()?.id;
+    if (!roomId || !callId || !otherId || !myId) return;
+
+    const isIncoming = isIncomingRef.current;
+    const endedAt = new Date();
+    const connectedAt = connectedAtRef.current;
+
+    try {
+      const { data } = await createCallLog({
+        roomId,
+        callId,
+        kind: kindRef.current,
+        callerId: isIncoming ? otherId : myId,
+        peerId: isIncoming ? myId : otherId,
+        direction: isIncoming ? "incoming" : "outgoing",
+        status: connectedAt ? "connected" : status,
+        durationSec: connectedAt ? Math.round((endedAt.getTime() - connectedAt.getTime()) / 1000) : undefined,
+        startedAt: startedAtRef.current ?? endedAt,
+        endedAt,
+        endedBy,
+      });
+      setLatestCallLog(data.callLog);
+    } catch (err) {
+      console.error("[CallLog] Failed to persist call log:", err);
+    }
+  }, []);
+
+  /** Tears the call down locally, optionally tells the peer why, and saves it when it has an outcome. */
   const finish = useCallback(
     (
       message: string | null,
       notify: "none" | "call:end" | "call:cancel" | "call:reject" = "none",
+      outcome?: CallOutcome,
     ) => {
       const activeCallId = callIdRef.current;
       const activePeerId = peerIdRef.current;
       const wasIdle = stateRef.current === "idle";
+
+      if (outcome) void saveCallLog(outcome);
 
       teardown();
 
@@ -275,12 +293,21 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
 
       if (wasIdle) return;
 
-      setEndedAt(new Date().toISOString());
       setPhase("ended");
       setError(message);
     },
-    [socket, teardown, setPhase],
+    [socket, teardown, setPhase, saveCallLog],
   );
+
+  /** Closes the call screen without a word: for the finished call, or one that another tab took. */
+  const dismiss = useCallback(() => {
+    teardown();
+    setPeer(null);
+    setRoomId(null);
+    setIsIncoming(false);
+    setPhase("idle");
+    setError(null);
+  }, [teardown, setPhase]);
 
   const fetchIceServers = useCallback(async (): Promise<RTCIceServer[]> => {
     try {
@@ -394,28 +421,29 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
         if (pcRef.current !== pc) return;
 
         if (pc.connectionState === "connected") {
+          clearTimeout(reconnectTimerRef.current);
+          setIsReconnecting(false);
+          connectedAtRef.current ??= new Date();
           setPhase("active");
-          recordConnected();
           return;
         }
 
         if (pc.connectionState === "failed") {
-          finish("Connection failed. Please try again.", "call:end");
+          finish("Connection failed. Please try again.", "call:end", { status: "error", endedBy: "system" });
           return;
         }
 
         if (pc.connectionState === "disconnected") {
-          finish("Connection lost. The call has ended.", "call:end");
+          setIsReconnecting(true);
+          clearTimeout(reconnectTimerRef.current);
+          reconnectTimerRef.current = setTimeout(() => {
+            finish("Connection lost. The call has ended.", "call:end", { status: "error", endedBy: "system" });
+          }, RECONNECT_MS);
         }
       };
     },
-    [socket, playRemoteAudio, finish, setPhase],
+    [socket, playRemoteAudio, playLocalAudio, finish, setPhase],
   );
-
-  const recordConnected = useCallback(() => {
-    if (stateRef.current !== "active") return;
-    setActiveDurationSec(0);
-  }, [setActiveDurationSec]);
 
   const addRemoteCandidate = useCallback(
     async (candidate: RTCIceCandidateInit) => {
@@ -482,6 +510,9 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
       peerIdRef.current = user._id;
       roomIdRef.current = targetRoomId;
       kindRef.current = callKind;
+      isIncomingRef.current = false;
+      startedAtRef.current = new Date();
+      connectedAtRef.current = null;
 
       setCallId(nextCallId);
       setPeer({ ...user });
@@ -491,12 +522,6 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
       setIsMuted(false);
       setError(null);
       setPhase("calling");
-
-      const t0 = new Date().toISOString();
-      setStartedAt(t0);
-      setEndedAt(null);
-      setActiveDurationSec(0);
-      setLatestCallLog(null);
 
       // Fetch ICE servers while the permission prompt is up.
       const iceServersPromise = fetchIceServers();
@@ -540,10 +565,6 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
       fetchIceServers,
       finish,
       setPhase,
-      setStartedAt,
-      setEndedAt,
-      setActiveDurationSec,
-      setLatestCallLog,
       socket,
       attachLocalTracks,
       wirePeerConnection,
@@ -596,129 +617,29 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
     socket.emit("call:accept", { toUserId: activePeerId, callId: activeCallId });
   }, [attachLocalTracks, fetchIceServers, finish, setPhase, socket, wirePeerConnection]);
 
-  const saveCallLog = useCallback(async (
-    status: CallRecord["status"],
-    endedBy: "self" | "peer" | "timeout" | "system",
-  ) => {
-    const roomId = roomIdRef.current;
-    const callId = callIdRef.current;
-    const kind = kindRef.current;
-    const peerId = peerIdRef.current;
-
-    if (!roomId || !callId || !kind || !peerId) {
-      console.warn(
-        "CallContext: cannot save a call log without roomId/callId/kind/peerId",
-      );
-      return;
-    }
-
-// Determine direction based on isIncoming state (set when call is initiated)
-    // Get local user ID from localStorage
-    const localUserData = typeof window !== "undefined" ? JSON.parse(localStorage.getItem("DEV_CHATX_USER_URD") || "null") : null;
-    const currentLocalUserId = localUserData?.id;
-
-    // Determine direction: if the peer is the local user, it's incoming; otherwise outgoing
-    const direction: "outgoing" | "incoming" =
-      peerId === currentLocalUserId ? "incoming" : "outgoing";
-
-    // Prefer an explicit endedAt; if not emitted yet fall back to now.
-    const endedAtLocal = endedAt ?? new Date().toISOString();
-
-    // callerId is the user who initiated the call
-    // For outgoing: local user
-    // For incoming: the peer (who called us)
-    const callerId =
-      direction === "outgoing"
-        ? currentLocalUserId || peerId
-        : peerId;
-
-    // peerId in the payload should be the OTHER participant (not the caller)
-    const peerIdInPayload =
-      direction === "outgoing"
-        ? peerId  // remote user
-        : currentLocalUserId || peerId;  // local user (since caller is remote)
-
-    const payload = {
-      roomId,
-      callId,
-      kind,
-      callerId,
-      peerId: peerIdInPayload,
-      direction,
-      status: status,
-      durationSec: activeDurationSec > 0 ? activeDurationSec : undefined,
-      startedAt: startedAt ?? new Date().toISOString(),
-      endedAt: endedAtLocal,
-      endedBy,
-    };
-
-    try {
-      const saved = await createCallLog(payload);
-      const callLog = (saved.data as any)?.callLog ?? saved.data;
-      setLatestCallLog(callLog as FrontendCallRecord);
-    } catch (err) {
-      console.error("[CallLog] Failed to persist call log:", err);
-    }
-  }, [
-    activeDurationSec,
-    endedAt,
-    startedAt,
-    localUserId,
-    isLocalUserId,
-  ]);
-
   const rejectCall = useCallback(() => {
     if (stateRef.current !== "ringing") return;
-    // Capture values before teardown clears them
-    const callId = callIdRef.current;
-    const peerId = peerIdRef.current;
-    const roomId = roomIdRef.current;
-    const kind = kindRef.current;
-    finish(null, "call:reject");
-    // Restore refs so saveCallLog can use them
-    callIdRef.current = callId;
-    peerIdRef.current = peerId;
-    roomIdRef.current = roomId;
-    kindRef.current = kind;
-    void saveCallLog("cancelled", "self");
-  }, [finish, saveCallLog]);
+    finish(null, "call:reject", { status: "declined", endedBy: "self" });
+  }, [finish]);
 
   const endCall = useCallback(() => {
-    const phase = stateRef.current;
-    if (phase === "idle") return;
-
-    // "ended" acts as a dismiss for the finished-call state.
-    if (phase === "ended") {
-      teardown();
-      setPeer(null);
-      setRoomId(null);
-      setIsIncoming(false);
-      setPhase("idle");
-      setError(null);
-      setLatestCallLog(null);
-      return;
+    switch (stateRef.current) {
+      case "idle":
+        return;
+      case "ended":
+        // The button closes the screen of a finished call.
+        dismiss();
+        return;
+      case "ringing":
+        rejectCall();
+        return;
+      case "calling":
+        finish(null, "call:cancel", { status: "cancelled", endedBy: "self" });
+        return;
+      default:
+        finish(null, "call:end", { status: "ended-while-connecting", endedBy: "self" });
     }
-
-    const status: CallRecord["status"] =
-      phase === "active" ? "connected" : "ended-while-connecting";
-    const endedBy: "self" | "peer" | "timeout" | "system" = "self";
-
-    const notify =
-      phase === "calling" ? "call:cancel" : phase === "ringing" ? "call:reject" : "call:end";
-
-    // Capture values before teardown clears them
-    const callId = callIdRef.current;
-    const peerId = peerIdRef.current;
-    const roomId = roomIdRef.current;
-    const kind = kindRef.current;
-    finish(null, notify);
-    // Restore refs so saveCallLog can use them
-    callIdRef.current = callId;
-    peerIdRef.current = peerId;
-    roomIdRef.current = roomId;
-    kindRef.current = kind;
-    void saveCallLog(status, endedBy);
-  }, [finish, setPhase, teardown, saveCallLog]);
+  }, [finish, dismiss, rejectCall]);
 
   const toggleMute = useCallback(() => {
     const stream = localStreamRef.current;
@@ -758,6 +679,9 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
       peerIdRef.current = from;
       roomIdRef.current = incomingRoomId;
       kindRef.current = payload.kind === "video" ? "video" : "audio";
+      isIncomingRef.current = true;
+      startedAtRef.current = new Date();
+      connectedAtRef.current = null;
 
       setCallId(incomingCallId);
       setPeer(resolvePeer(from, incomingRoomId));
@@ -844,94 +768,28 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
       void addRemoteCandidate(payload.candidate);
     };
 
-    const onRemoteReject = (payload: CallIdPayload) => {
-      if (!isCurrentCall(payload)) return;
-      // Capture values before teardown clears them
-      const callId = callIdRef.current;
-      const peerId = peerIdRef.current;
-      const roomId = roomIdRef.current;
-      const kind = kindRef.current;
-      finish("Call declined.", "none");
-      callIdRef.current = callId;
-      peerIdRef.current = peerId;
-      roomIdRef.current = roomId;
-      kindRef.current = kind;
-      void saveCallLog("declined", "peer");
+    // The other side, or the server, ended this call.
+    const endedWith = (message: string, outcome: CallOutcome) => (payload: CallIdPayload) => {
+      if (isCurrentCall(payload)) finish(message, "none", outcome);
+    };
+    const onRemoteReject = endedWith("Call declined.", { status: "declined", endedBy: "peer" });
+    const onRemoteCancel = endedWith("Call cancelled.", { status: "cancelled", endedBy: "peer" });
+    const onRemoteEnd = endedWith("Call ended.", { status: "ended-while-connecting", endedBy: "peer" });
+    const onBusy = endedWith("They are already on another call.", { status: "declined", endedBy: "peer" });
+    const onUnavailable = endedWith("They are offline right now.", { status: "missed", endedBy: "timeout" });
+    const onMissed = endedWith("No answer — the call was missed.", { status: "missed", endedBy: "timeout" });
+
+    // Answered or declined in another tab, which also saves the call.
+    const onHandled = (payload: CallIdPayload) => {
+      if (isCurrentCall(payload) && stateRef.current === "ringing") dismiss();
     };
 
-    const onRemoteCancel = (payload: CallIdPayload) => {
-      if (!isCurrentCall(payload)) return;
-      // Capture values before teardown clears them
-      const callId = callIdRef.current;
-      const peerId = peerIdRef.current;
-      const roomId = roomIdRef.current;
-      const kind = kindRef.current;
-      finish("Call cancelled.", "none");
-      callIdRef.current = callId;
-      peerIdRef.current = peerId;
-      roomIdRef.current = roomId;
-      kindRef.current = kind;
-      void saveCallLog("cancelled", "peer");
-    };
-
-    const onRemoteEnd = (payload: CallIdPayload) => {
-      if (!isCurrentCall(payload)) return;
-      // Capture values before teardown clears them
-      const callId = callIdRef.current;
-      const peerId = peerIdRef.current;
-      const roomId = roomIdRef.current;
-      const kind = kindRef.current;
-      finish("Call ended.", "none");
-      callIdRef.current = callId;
-      peerIdRef.current = peerId;
-      roomIdRef.current = roomId;
-      kindRef.current = kind;
-      void saveCallLog("connected", "peer");
-    };
-
-    const onBusy = (payload: CallIdPayload) => {
-      if (!isCurrentCall(payload)) return;
-      // Capture values before teardown clears them
-      const callId = callIdRef.current;
-      const peerId = peerIdRef.current;
-      const roomId = roomIdRef.current;
-      const kind = kindRef.current;
-      finish("They are already on another call.", "none");
-      callIdRef.current = callId;
-      peerIdRef.current = peerId;
-      roomIdRef.current = roomId;
-      kindRef.current = kind;
-      void saveCallLog("declined", "peer");
-    };
-
-    const onUnavailable = (payload: CallIdPayload) => {
-      if (!isCurrentCall(payload)) return;
-      // Capture values before teardown clears them
-      const callId = callIdRef.current;
-      const peerId = peerIdRef.current;
-      const roomId = roomIdRef.current;
-      const kind = kindRef.current;
-      finish("They are offline right now.", "none");
-      callIdRef.current = callId;
-      peerIdRef.current = peerId;
-      roomIdRef.current = roomId;
-      kindRef.current = kind;
-      void saveCallLog("missed", "timeout");
-    };
-
-    const onMissed = (payload: CallIdPayload) => {
-      if (!isCurrentCall(payload)) return;
-      // Capture values before teardown clears them
-      const callId = callIdRef.current;
-      const peerId = peerIdRef.current;
-      const roomId = roomIdRef.current;
-      const kind = kindRef.current;
-      finish("No answer — the call was missed.", "none");
-      callIdRef.current = callId;
-      peerIdRef.current = peerId;
-      roomIdRef.current = roomId;
-      kindRef.current = kind;
-      void saveCallLog("missed", "timeout");
+    // Closing the page hangs up. Otherwise the other side would wait for a reconnect.
+    const onPageHide = () => {
+      const notify = { calling: "call:cancel", ringing: undefined, connecting: "call:end", active: "call:end" }[
+        stateRef.current as string
+      ];
+      if (notify) socket.emit(notify, { toUserId: peerIdRef.current, callId: callIdRef.current });
     };
 
     socket.on("call:invite", onInvite);
@@ -942,9 +800,11 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
     socket.on("call:busy", onBusy);
     socket.on("call:unavailable", onUnavailable);
     socket.on("call:missed", onMissed);
+    socket.on("call:handled", onHandled);
     socket.on("webrtc:offer", onOffer);
     socket.on("webrtc:answer", onAnswer);
     socket.on("webrtc:ice", onIce);
+    window.addEventListener("pagehide", onPageHide);
 
     return () => {
       socket.off("call:invite", onInvite);
@@ -955,11 +815,13 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
       socket.off("call:busy", onBusy);
       socket.off("call:unavailable", onUnavailable);
       socket.off("call:missed", onMissed);
+      socket.off("call:handled", onHandled);
       socket.off("webrtc:offer", onOffer);
       socket.off("webrtc:answer", onAnswer);
       socket.off("webrtc:ice", onIce);
+      window.removeEventListener("pagehide", onPageHide);
     };
-  }, [socket, setPhase, finish, resolvePeer, applyRemoteDescription, addRemoteCandidate]);
+  }, [socket, setPhase, finish, dismiss, resolvePeer, applyRemoteDescription, addRemoteCandidate]);
 
   // Release the microphone, peer connection and audio element on unmount.
   useEffect(() => () => teardown(), [teardown]);
@@ -974,19 +836,16 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
       isMuted,
       isIncoming,
       error,
+      isReconnecting,
       localStream,
       remoteStream,
-      startedAt,
-      endedAt,
-      activeDurationSec,
       startCall,
       acceptCall,
       rejectCall,
       endCall,
       toggleMute,
       clearError,
-      saveCallLog,
-      latestCallLog: latestCallLog as CallRecord | null,
+      latestCallLog,
     }),
     [
       state,
@@ -997,30 +856,16 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
       isMuted,
       isIncoming,
       error,
+      isReconnecting,
       localStream,
       remoteStream,
-      startedAt,
-      endedAt,
-      activeDurationSec,
+      startCall,
+      acceptCall,
+      rejectCall,
+      endCall,
+      toggleMute,
+      clearError,
       latestCallLog,
-      isLocalUserId,
-      saveCallLog,
-      setLatestCallLog,
-      setStartedAt,
-      setEndedAt,
-      setActiveDurationSec,
-      setPhase,
-      finish,
-      teardown,
-      socket,
-      resolvePeer,
-      fetchIceServers,
-      attachLocalTracks,
-      wirePeerConnection,
-      playRemoteAudio,
-      addRemoteCandidate,
-      applyRemoteDescription,
-      flushPendingCandidates,
     ],
   );
 

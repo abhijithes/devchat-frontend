@@ -18,6 +18,7 @@ const CallOverlay = () => {
         isMuted,
         isIncoming,
         error,
+        isReconnecting,
         acceptCall,
         rejectCall,
         endCall,
@@ -87,7 +88,7 @@ const CallOverlay = () => {
             case "connecting":
                 return "Connecting...";
             case "active":
-                return `Connected ${formatDuration(elapsed)}`;
+                return isReconnecting ? "Reconnecting..." : `Connected ${formatDuration(elapsed)}`;
             case "ended":
                 return error ?? "Call ended";
             default:
@@ -99,7 +100,7 @@ const CallOverlay = () => {
     const showCallActions = state !== "ended" && !showIncomingActions;
 
     const overlay = (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 backdrop-blur-sm p-4">
             <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-zinc-200 px-8 py-9 flex flex-col items-center gap-6">
                 {peer?.firstName ? (
                     <div className="pointer-events-none">
