@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "lint": "eslint . --max-warnings 17",
+    "lint": "eslint . --max-warnings 13",
     "lint:prune": "eslint . --prune-suppressions",
     "test": "vitest run",
     "test:watch": "vitest",

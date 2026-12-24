@@ -26,7 +26,7 @@ The server is a separate repository, `devchat-backend`. Its `docs/api.md` descri
 | `src/services/` | Functions that call the server |
 | `src/constant/constant.ts` | Every server address, as `endpoints` |
 | `src/utils/axios.ts` | `api`, the shared request helper |
-| `src/theme.css` | Colors and shared classes such as `input-field` and `input-grad-btn` |
+| `src/theme.css`, `src/dark-palette.ts` | Colors and shared classes such as `input-field` and `input-grad-btn` |
 | `src/test/` | Test setup and helpers |
 
 How the parts work together, and what to reuse: `docs/architecture.md`.
@@ -39,6 +39,7 @@ How the parts work together, and what to reuse: `docs/architecture.md`.
 - **Hide what a role may not do** with `<CheckUserRole userRole={...}>`. This is for looks only. The server decides.
 - **Reuse** `DialogueBox`, `DeleteConfirmation`, `UserIcon`, `GroupIcon`, `Spinner` and `useSnackBar` before making new ones.
 - **Style with Tailwind** and the classes in `theme.css`. Check phone width too.
+- **Colors turn around by themselves in the dark theme.** Use normal classes (`bg-white text-zinc-700`), no `dark:` and no fixed colors such as `#fff`. Dim the page behind a dialog with `bg-overlay/40`.
 - Give new code real types instead of `any`. Use a `<button>` for anything that can be pressed.
 - Match the style of the file you are in.
 
@@ -48,7 +49,8 @@ How the parts work together, and what to reuse: `docs/architecture.md`.
 - Everything that starts with `VITE_` is readable by anyone who opens the app. Never put a secret there.
 - Logging in and out loads the page again on purpose, so nothing of the last account stays in memory. Use `logout()` from `src/utils/logout.ts`.
 - The signed-in user is `getUserPublicInfo()`, with `id`. People that come from the server have `_id`.
-- In the messages cache, page 0 holds the newest messages, and each page runs from old to new.
+- In the messages cache, page 0 holds the newest messages, and each page runs from old to new. Send with `useSendMessage`, not by writing into that cache.
+- People can be gone: a task may have no assignee, and someone who removed their account is "Removed user".
 - `socket.off("event")` without the handler also removes the listeners of other components.
 - `pnpm-lock.yaml` is the only lock file. Don't add a `package-lock.json`.
 

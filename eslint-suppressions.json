@@ -57,11 +57,6 @@
       "count": 2
     }
   },
-  "src/components/chats/ChatSideBar.tsx": {
-    "prefer-const": {
-      "count": 1
-    }
-  },
   "src/components/chats/ListMembers.tsx": {
     "@typescript-eslint/no-unused-expressions": {
       "count": 1
@@ -95,7 +90,7 @@
       "count": 2
     },
     "@typescript-eslint/no-unused-expressions": {
-      "count": 2
+      "count": 1
     },
     "@typescript-eslint/no-unused-vars": {
       "count": 2
@@ -127,9 +122,6 @@
     }
   },
   "src/contexts/CallContext.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
     "react-refresh/only-export-components": {
       "count": 1
     }
@@ -167,7 +159,7 @@
   },
   "src/pages/chats-window/ChatWindow.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 19
+      "count": 14
     }
   },
   "src/pages/userprofile/profile.tsx": {
