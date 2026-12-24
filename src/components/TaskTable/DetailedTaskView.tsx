@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import UserIcon from "../userIcon/usericon";
-import { getPriorityColor } from "./TaskTable";
+import { formatDueDate, getPriorityColor } from "./taskFields";
 import { Pencil, X } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -190,12 +190,7 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
             </div>
             <br />
             <p>
-                {ticket?.dueDate &&
-                    new Date(ticket.dueDate).toLocaleDateString("en-GB", {
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                    })}
+                {formatDueDate(ticket?.dueDate, "long")}
             </p>
             <br />
             <div className="space-y-4">

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import FindUser from "../find-users/FindUser";
 import type { BaseUserInfo } from "../../constant/types";
+import { PrioritySelect, StatusSelect } from "./TaskFieldSelects";
 import type { Task, TaskInput } from "../../types/task";
 
 interface TaskFormProps {
@@ -72,29 +73,19 @@ export const TaskForm: React.FC<TaskFormProps> = ({ onSubmit, onClose, initialDa
                 </div>
                 <div>
                     <label className="text-sm text-gray-600">Priority</label>
-                    <select
-                        name="priority"
+                    <PrioritySelect
                         value={task.priority}
                         onChange={(e) => handleChange("priority", e.target.value)}
                         className="w-full bg-gray-50 border rounded-lg px-3 py-2"
-                    >
-                        <option value="urgent">Urgent</option>
-                        <option value="required">Required</option>
-                        <option value="completed">Completed</option>
-                    </select>
+                    />
                 </div>
                 <div>
                     <label className="text-sm text-gray-600">Status</label>
-                    <select
-                        name="status"
+                    <StatusSelect
                         value={task.status}
                         onChange={(e) => handleChange("status", e.target.value)}
                         className="w-full bg-gray-50 border rounded-lg px-3 py-2"
-                    >
-                        <option value="not-started">Not started</option>
-                        <option value="in-progress">In progress</option>
-                        <option value="completed">Completed</option>
-                    </select>
+                    />
                 </div>
                 <div className="sm:col-span-2">
                     <label className="text-sm text-gray-600">Assignee</label>
