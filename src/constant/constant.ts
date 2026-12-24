@@ -20,6 +20,9 @@ export const endpoints = {
     getUserById: (id) => `${current_url}/users/${id}`,
     getUserWithProjects: (id) => `${current_url}/users/${id}?include=projects`,
     fetchPublicProfile: (id) => `${current_url}/users/publicprofile/${id}?include=projects`,
+    updateUser: (id: string) => `${current_url}/users/update/${id}`,
+    getRemovalPlan: (id: string) => `${current_url}/users/${id}/removal`,
+    removeAccount: (id: string) => `${current_url}/users/${id}`,
     updatePinnedProj: (id) => `${current_url}/users/${id}/updatePinnedProject`,
 
     addmember: (id) => `${current_url}/projects/addmember/${id}`,
