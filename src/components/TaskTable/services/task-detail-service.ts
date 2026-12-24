@@ -21,10 +21,7 @@ export const postComment = async (postId, commentText) => {
 
     return response;
   } catch (error) {
-    console.error(
-      "Error posting comment:",
-      error.response?.data || error.message
-    );
+    return error.response || { status: 500, data: { message: "Server error" } };
   }
 };
 

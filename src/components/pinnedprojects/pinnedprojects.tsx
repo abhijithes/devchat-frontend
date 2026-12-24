@@ -56,7 +56,6 @@ interface UserProjectsType {
 
 export const Pinnedprojects = ({ user, handleChange }: { user: UserProjectsType; handleChange: () => void }) => {
     const [showPinProjects, setShowPinProjects] = useState(false);
-    console.log("pin", user.pinnedProjects);
     const [pins, setPins] = useState<
         {
             project: {
@@ -70,7 +69,8 @@ export const Pinnedprojects = ({ user, handleChange }: { user: UserProjectsType;
         }[]
     >([]);
     useEffect(() => {
-        setPins(user.pinnedProjects);
+        // A project that was deleted leaves an empty pin behind on older servers.
+        setPins(user.pinnedProjects.filter((pin) => pin.project));
     }, [user.pinnedProjects]);
 
     const getPos = (id: string) => pins.findIndex((p) => p.project._id === id);

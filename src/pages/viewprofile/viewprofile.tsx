@@ -58,6 +58,9 @@ export default function ViewProfile() {
         else hideLoader();
     }, [isLoadingUser]);
 
+    // A project that was deleted leaves an empty pin behind on older servers.
+    const pins = user?.pinnedProjects.filter((pin) => pin.project) ?? [];
+
     // Loading state
     if (isLoadingUser) {
         return (
@@ -84,7 +87,6 @@ export default function ViewProfile() {
             </div>
         );
     }
-   console.log("User socials:", user?.socials);
     return (
         <div className="min-h-screen  w-full  flex flex-col items-center pb-5 px-6  overflow-y-auto">
             {loadProfilePic && <ProfileFullView src={user.profilePicture} onClose={() => setLoadProfilePic(false)} />}
@@ -160,7 +162,7 @@ export default function ViewProfile() {
                 <h2 className="text-2xl md:text-3xl font-semibold text-gray-900 mb-3">Active projects</h2>
                 <p className="text-gray-500 mb-10">Projects where I’m active</p>
 
-                {user.pinnedProjects.length === 0 ? (
+                {pins.length === 0 ? (
                     <div className="text-center py-20 bg-white/70 rounded-3xl border border-white/40 ">
                         <p className="text-gray-800 text-lg font-medium">No projects found</p>
                         <p className="text-gray-500 text-sm mt-3">
@@ -169,7 +171,7 @@ export default function ViewProfile() {
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-                        {user.pinnedProjects.map((project) => (
+                        {pins.map((project) => (
                             <div
                                 key={project._id}
                                 className={`bg-gradient-to-br 

@@ -7,7 +7,7 @@ import { CircularProgress } from "@mui/material";
 import { Edit, Save, Cancel, CloudUpload } from "@mui/icons-material";
 import { useSnackBar } from "../../components/snack-bar/snack-bar-context";
 import { Pinnedprojects } from "../../components/pinnedprojects/pinnedprojects";
-import { setUserPublicInfo } from "../../utils/token";
+import { getUserPublicInfo, setUserPublicInfo } from "../../utils/token";
 import { Link } from "react-router-dom";
 import { ChevronsRight, X } from "lucide-react";
 
@@ -135,13 +135,19 @@ export default function Profile() {
         queryKey: ["user", id],
         queryFn: () => fetchUserProfile(id),
         enabled: !!id,
+        // The fields being edited are kept in this query, so loading it again would undo them.
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
     });
 
     // Mutation for updating user profile
     const updateProfileMutation = useMutation<UserType, Error, { id: string; userData: Partial<UserType> }>({
         mutationFn: updateUserProfile,
         onSuccess: (data) => {
-            queryClient.setQueryData(["user", id], data);
+            // The answer has no project lists, and the pins only as ids, so those stay as they were.
+            queryClient.setQueryData<UserType>(["user", id], (old) =>
+                old ? { ...old, ...data, pinnedProjects: old.pinnedProjects } : old
+            );
             setEditableFields({
                 firstName: false,
                 lastName: false,
@@ -151,14 +157,17 @@ export default function Profile() {
                 socials: false,
             });
             setUserPublicInfo({
+                ...getUserPublicInfo(),
                 firstName: data.firstName,
                 lastName: data.lastName,
                 email: data.email,
                 profilePicture: data.profilePicture,
             });
+            showSnackBar("Profile saved", "success", 3000);
         },
         onError: (error: Error) => {
             console.error("Error updating profile:", error.message);
+            showSnackBar("Your profile couldn't be saved. Please try again.", "error", 3000);
         },
     });
 
@@ -173,12 +182,14 @@ export default function Profile() {
                 id,
                 userData: { profilePicture: pfpUrl },
             });
-            showSnackBar("Please relogin to affect navigation image!", "info", 5000);
+            showSnackBar("Picture saved. The menu shows it after the next reload.", "success", 4000);
 
             return pfpUrl;
         },
         onError: (error: Error) => {
             console.error("Error uploading profile picture:", error.message);
+            setPreview(null);
+            showSnackBar("Your picture couldn't be saved. Please try again.", "error", 3000);
         },
     });
 

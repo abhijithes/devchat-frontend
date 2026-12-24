@@ -38,7 +38,7 @@ type TaskInput = {
   title: string;
   description?: string;
   priority: Priority;
-  dueDate?: string; // ISO
+  dueDate?: string | null; // ISO. null removes the date
 };
 
 /* ============================================================
@@ -278,9 +278,10 @@ const TaskForm: React.FC<{
     if (!title.trim() || submitting) return;
     onSave({
       title: title.trim(),
-      description: description.trim() || undefined,
+      // An empty field has to be sent when editing, or the old value stays.
+      description: description.trim() || (initial ? "" : undefined),
       priority,
-      dueDate: dueDate || undefined,
+      dueDate: dueDate || (initial ? null : undefined),
     });
   };
 

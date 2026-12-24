@@ -159,11 +159,11 @@ const TaskTable: React.FC<TaskTableProps> = ({
       priority: task.priority ?? "required",
       status: task.status ?? "not-started",
       assignee: {
-        _id: task.assignee._id ?? "",
-        email: task.assignee.email ?? "",
-        firstName: task.assignee.firstName ?? "",
-        lastName: task.assignee.lastName ?? "",
-        profilePicture: task.assignee.profilePicture ?? "",
+        _id: task.assignee?._id ?? "",
+        email: task.assignee?.email ?? "",
+        firstName: task.assignee?.firstName ?? "",
+        lastName: task.assignee?.lastName ?? "",
+        profilePicture: task.assignee?.profilePicture ?? "",
       },
       dueDate: task.dueDate
         ? new Date(task.dueDate).toISOString().split("T")[0]
@@ -431,7 +431,7 @@ const TaskTable: React.FC<TaskTableProps> = ({
                   <tr
                     key={task._id}
                     className="hover:bg-gray-50/80 transition-colors group"
-                    title={`Assigned By ${task.assigner?.firstName} ${task.assigner?.lastName}`}
+                    title={task.assigner && `Assigned By ${task.assigner.firstName} ${task.assigner.lastName}`}
                   >
                     <td className="py-4 px-6 font-medium text-gray-900">
                       {task.taskId}
@@ -481,8 +481,8 @@ const TaskTable: React.FC<TaskTableProps> = ({
                       </select>
                     </td>
                     <td className="py-4 px-6 text-gray-600 flex items-center gap-2">
-                      <UserIcon user={task.assignee} />
-                      {task.assignee?.firstName}
+                      {task.assignee && <UserIcon user={task.assignee} />}
+                      {task.assignee?.firstName ?? "Nobody"}
                     </td>
                     <td className="py-4 px-6 text-gray-600">
                       {task.dueDate &&

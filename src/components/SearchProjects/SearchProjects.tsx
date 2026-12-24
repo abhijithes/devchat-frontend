@@ -60,7 +60,7 @@ export const SearchProjects = ({
     useEffect(() => {
         const project = [...user.createdProjects, ...user.assignedProjects];
         const filteredProj = project.map((project) => {
-            const checked = user.pinnedProjects.some((data) => data.project._id === project._id);
+            const checked = user.pinnedProjects.some((data) => data.project?._id === project._id);
             return { project: project, checked };
         });
         const sorted = filteredProj.sort((a, b) => {

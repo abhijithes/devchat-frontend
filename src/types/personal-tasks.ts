@@ -21,7 +21,10 @@ export interface CreateTaskInput {
 }
 
 /** Payload for updating a task — all fields optional */
-export type UpdateTaskInput = Partial<CreateTaskInput>;
+export type UpdateTaskInput = Partial<Omit<CreateTaskInput, "dueDate">> & {
+  /** null removes the date */
+  dueDate?: string | Date | null;
+};
 
 /** Query params for GET /tasks */
 export interface TaskFilters {

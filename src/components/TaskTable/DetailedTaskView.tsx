@@ -66,14 +66,17 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
     const handleAddComment = async (comment: string) => {
         setLoading(true);
         const res = await postComment(id, comment);
-        if (res.status == 201) {
+        setLoading(false);
+
+        const saved = res.status === 201;
+        if (saved) {
             showSnackBar("New comment added successfully", "success", 2000);
             queryClient.invalidateQueries({ queryKey: ["taskDetails", id] });
-            setLoading(false);
             setIsCommentShown(false);
         } else {
-            showSnackBar(res.data?.message || "Failed to update comment", "error", 2000);
+            showSnackBar(res.data?.message || "Failed to add comment", "error", 2000);
         }
+        return saved;
     };
 
     const handleEdit = async (commentId, updatedComment) => {
@@ -81,7 +84,8 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
         const res = await editComment(id, commentId, updatedComment);
         setLoading(false);
 
-        if (res.status === 200) {
+        const saved = res.status === 200;
+        if (saved) {
             queryClient.invalidateQueries({ queryKey: ["taskDetails", id] });
             setSelectedComment(null);
             setIsCommentShown(false);
@@ -89,6 +93,7 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
         } else {
             showSnackBar(res.data?.message || "Failed to update comment", "error", 2000);
         }
+        return saved;
     };
 
     const handleDelete = async (commentId) => {
@@ -207,7 +212,7 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                 ) : (
                     <p className="text-red-600">Not started</p>
                 )}
-                {data?.ticket?.assignee._id == user?.id && (
+                {data?.ticket?.assignee && data.ticket.assignee._id === user?.id && (
                     <div>
                         <label htmlFor="progress-input">Progress percentage</label>
 
@@ -288,6 +293,8 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                 )}
                 <div ref={sectionRef} id="scroll_in"></div>
                 <CommentForm
+                    // A form of its own for each comment, so that it opens with that comment's text
+                    key={selectedComment?._id ?? "new"}
                     onSubmit={
                         selectedComment
                             ? (comment) => handleEdit(selectedComment._id, comment)
@@ -298,7 +305,7 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                         setIsCommentShown(false);
                     }}
                     isVisible={isCommentShow}
-                    pre_comment={selectedComment?.comment ?? null}
+                    pre_comment={selectedComment?.comment}
                     isUpdate={!!selectedComment}
                 />
                 <div className="w-full flex items-center justify-between">
@@ -365,7 +372,8 @@ export default DetailedTaskView;
 
 // comment input section
 export const CommentForm: React.FC<{
-    onSubmit: (comment: string) => void;
+    /** Answers whether the comment was saved. If not, the text stays. */
+    onSubmit: (comment: string) => Promise<boolean>;
     onClose?: () => void;
     pre_comment?: string;
     isUpdate?: boolean;
@@ -392,11 +400,11 @@ export const CommentForm: React.FC<{
                     Cancel
                 </button>
                 <button
-                    onClick={() => {
-                        onSubmit(comment);
-                        setComment("");
+                    onClick={async () => {
+                        if (await onSubmit(comment)) setComment("");
                     }}
-                    className="input-grad-btn"
+                    disabled={!comment.trim()}
+                    className="input-grad-btn disabled:opacity-40 disabled:!cursor-not-allowed"
                 >
                     {isUpdate ? "Update" : "Post"}
                 </button>
