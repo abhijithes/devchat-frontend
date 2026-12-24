@@ -11,7 +11,7 @@ const ProfileFullView = ({
   return (
     <div
       onClick={onClose}
-      className="w-full h-screen bg-black/50 grid place-items-center-safe fixed top-0 left-0 z-40"
+      className="w-full h-screen bg-overlay/50 grid place-items-center-safe fixed top-0 left-0 z-40"
     >
       <div
         onClick={(e) => {

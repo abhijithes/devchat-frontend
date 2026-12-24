@@ -19,7 +19,7 @@ export default function DialogueBox({
         <div
             onClick={onClose}
             style={opened ? {} : { display: "none" }}
-            className="fixed top-0 left-0 w-full h-screen bg-black/30 grid place-items-center z-90"
+            className="fixed top-0 left-0 w-full h-screen bg-overlay/30 grid place-items-center z-90"
         >
             <div
                 onClick={(e) => e.stopPropagation()}

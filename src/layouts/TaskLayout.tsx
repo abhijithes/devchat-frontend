@@ -38,10 +38,10 @@ const TaskLayout: React.FC = () => {
         }  rounded-2xl flex items-center justify-center md:hidden fixed  bottom-3 right-3  z-50 active:scale-90 transition-all `}
       >
         {shownProjects ? (
-          <Close htmlColor="white" />
+          <Close className="text-white" />
         ) : (
           <div className="w-full h-full centered ">
-            <DocumentScanner htmlColor="white" />
+            <DocumentScanner className="text-white" />
           </div>
         )}
       </div>

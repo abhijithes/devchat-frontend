@@ -251,7 +251,7 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
                 className="p-2 text-white rounded-sm hover:bg-gray-200 transition-colors centered cursor-pointer"
                 title="Upload files"
             >
-                <FileUp size={36} color="black" />
+                <FileUp size={36} color="var(--color-black)" />
                 <div className="flex flex-col ml-2 items-start justify-start">
                     <span className="text-text font-semibold text-sm">Upload</span>
                     <span className="text-text text-sm">Document</span>
@@ -260,7 +260,7 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
 
             {/* Popup Modal with Black Background */}
             {showPopup && (
-                <div className="fixed inset-0 bg-black/30 bg-opacity-75 flex items-center justify-center z-50 p-4">
+                <div className="fixed inset-0 bg-overlay/30 bg-opacity-75 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-sm shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto border-1">
                         {/* Header */}
                         <div className="flex items-center justify-between p-4 border-b">

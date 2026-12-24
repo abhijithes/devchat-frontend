@@ -6,6 +6,10 @@ import { GoogleOAuthProvider } from "@react-oauth/google";
 
 import App from "./App.tsx";
 import "./index.css";
+import { applyTheme, watchTheme } from "./utils/theme";
+
+applyTheme();
+watchTheme();
 
 // Create a QueryClient instance
 const queryClient = new QueryClient();

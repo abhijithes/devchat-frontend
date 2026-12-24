@@ -1,6 +1,6 @@
 const GlobalLoader = () => {
   return (
-    <div className="w-full h-screen bg-black/70 fixed top-0 left-0 grid place-items-center z-[999999]">
+    <div className="w-full h-screen bg-overlay/70 fixed top-0 left-0 grid place-items-center z-[999999]">
       {/* <div className="loader">
         <svg viewBox="0 0 100 100" height="100px" width="100px">
           <defs>

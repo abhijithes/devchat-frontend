@@ -39,7 +39,7 @@ export const QuickSettings = ({ setMessageType, messsageType }) => {
                             onClick={() => setMessageType("code")}
                             className="relative z-10 flex w-9 items-center justify-center gap-1 text-sm font-medium text-zinc-700"
                         >
-                            <CodeXml size={16} color={messsageType === "code" ? "white" : "black"} />
+                            <CodeXml size={16} color={messsageType === "code" ? "var(--color-white)" : "var(--color-black)"} />
                         </button>
                     </div>
                 </div>

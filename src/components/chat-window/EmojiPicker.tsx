@@ -1,6 +1,7 @@
 import { Smile } from "lucide-react";
 import { useRef, useState } from "react";
-import EmojiPickerLib from "emoji-picker-react";
+import EmojiPickerLib, { Theme } from "emoji-picker-react";
+import { isDark } from "../../utils/theme";
 import { useClickOutside } from "../../utils/useClickOutside";
 
 interface EmojiPickerProps {
@@ -26,6 +27,7 @@ export const EmojiPicker = ({ onEmojiSelect }: EmojiPickerProps) => {
                             onEmojiSelect(emojiObject.emoji);
                             setIsOpen(false);
                         }}
+                        theme={isDark() ? Theme.DARK : Theme.LIGHT}
                         width={320}
                         height={400}
                     />

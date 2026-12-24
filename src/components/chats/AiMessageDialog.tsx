@@ -97,7 +97,7 @@ const AiMessageDialog: React.FC<AiMessageDialogProps> = ({ opened, messageConten
     };
 
     return (
-        <div className="flex h-full max-h-[88vh] min-h-0 flex-col overflow-hidden rounded-[26px] bg-[linear-gradient(180deg,#fffef8_0%,#ffffff_18%,#f8fafc_100%)]">
+        <div className="flex h-full max-h-[88vh] min-h-0 flex-col overflow-hidden rounded-[26px] bg-linear-to-b from-amber-50/30 via-white via-20% to-zinc-50">
             <div className="border-b border-zinc-200/80 bg-white/85 px-4 py-4 backdrop-blur sm:px-6 sm:py-5">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="space-y-3">

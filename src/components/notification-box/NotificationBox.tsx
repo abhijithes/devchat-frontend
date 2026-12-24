@@ -175,7 +175,7 @@ const NotificationBox = ({ style, ref, opened, closeNotificationBox }: Notificat
             <div className="w-full  max-h-12   p-2 px-8 flex gap-2 items-end justify-end sticky top-0  overflow-x-auto">
                 {NotificationOptions.map((options, index) => (
                     <span
-                        style={index === activeOptions ? { color: "white", background: "black" } : {}}
+                        style={index === activeOptions ? { color: "var(--color-white)", background: "var(--color-black)" } : {}}
                         key={index}
                         onClick={() => handleChangeOptions(options, index)}
                         className="px-4 p-1 text-sm border  border-zinc-300 rounded-full hover:bg-zinc-300 cursor-pointer"
