@@ -5,6 +5,7 @@ import { GoogleOAuthProvider } from "@react-oauth/google";
 // import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 
 import App from "./App.tsx";
+import ErrorBoundary from "./components/error-boundary/ErrorBoundary.tsx";
 import "./index.css";
 import { applyTheme, watchTheme } from "./utils/theme";
 
@@ -19,7 +20,9 @@ createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={queryClient}>
     <GoogleOAuthProvider clientId={googleClientId}>
       <BrowserRouter>
-        <App />
+        <ErrorBoundary>
+          <App />
+        </ErrorBoundary>
       </BrowserRouter>
     </GoogleOAuthProvider>
     {/* Optional devtools */}

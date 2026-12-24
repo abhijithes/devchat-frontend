@@ -13,6 +13,7 @@ import DeleteConfirmation from "../Conformation/DeleteConformation";
 import { deleteBulkNotifications } from "./notification-service";
 import { useNavigate } from "react-router-dom";
 import DvcCheckBox from "../buttons/CheckBox";
+import { appPath } from "../../utils/appPath";
 
 interface NotificationBoxProps {
     style?: string;
@@ -251,7 +252,7 @@ const NotificationBox = ({ style, ref, opened, closeNotificationBox }: Notificat
                                         </div>
                                         <p
                                             onClick={() => {
-                                                notification.navigationPath && navigate(notification.navigationPath);
+                                                if (notification.navigationPath) navigate(appPath(notification.navigationPath));
                                             }}
                                             className={`inline ${
                                                 notification.navigationPath ? "hover:border-b" : ""

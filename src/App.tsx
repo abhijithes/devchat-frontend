@@ -19,6 +19,8 @@ import NoProjectSelected from "./pages/NoProjects";
 import UserSettingsPage from "./pages/user-settings/UserSettingsPage";
 import ChatWindow from "./pages/chats-window/ChatWindow";
 import SelectChat from "./pages/SelectChat";
+import PersonalTasks from "./pages/personal-tasks/PersonalTasks";
+import NotFound from "./pages/NotFound";
 import { UsersInChatProvider } from "./contexts/chatListContext";
 import PersonalTasksContextProvider from "./contexts/PersonalTasksContext";
 import { CallProvider } from "./contexts/CallContext";
@@ -58,6 +60,11 @@ const App: React.FC = () => {
                         path="/settings"
                         element={<UserSettingsPage />}
                       />
+                      {/* The daily reminder links here. In the app, the same list opens as a panel. */}
+                      <Route
+                        path="/personal-tasks"
+                        element={<PersonalTasks />}
+                      />
                     </Route>
                     {/* Chat Layout :- All routes under Chat Section */}
                     <Route element={<ChatLayout />}>
@@ -65,6 +72,7 @@ const App: React.FC = () => {
                       <Route path="/chat/:id" element={<ChatWindow />} />
                     </Route>
                   </Route>
+                  <Route path="*" element={<NotFound />} />
                 </Routes>
               </PersonalTasksContextProvider>
             </CallProvider>

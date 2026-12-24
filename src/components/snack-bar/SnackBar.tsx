@@ -2,6 +2,7 @@ import { Info, User } from "lucide-react";
 import "./snackbar.css";
 import UserIcon from "../userIcon/usericon";
 import { useNavigate } from "react-router-dom";
+import { appPath } from "../../utils/appPath";
 
 export interface User {
   _id: string;
@@ -22,11 +23,10 @@ interface Props {
 }
 
 const SnackBar = ({ message, type = "info", user, navigationPath }: Props) => {
-  console.log("navigating to:", navigationPath);
   const navigate = useNavigate();
   const handleNavigate = () => {
     if (navigationPath) {
-      navigate(navigationPath);
+      navigate(appPath(navigationPath));
     } else return;
   };
   const baseClasses =
