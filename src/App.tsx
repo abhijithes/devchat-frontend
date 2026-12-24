@@ -19,7 +19,7 @@ import NoProjectSelected from "./pages/NoProjects";
 import UserSettingsPage from "./pages/user-settings/UserSettingsPage";
 import ChatWindow from "./pages/chats-window/ChatWindow";
 import SelectChat from "./pages/SelectChat";
-import PersonalTasks from "./pages/personal-tasks/PersonalTasks";
+import PersonalTasks from "./components/personal-tasks/PersonalTasks";
 import NotFound from "./pages/NotFound";
 import { UsersInChatProvider } from "./contexts/chatListContext";
 import PersonalTasksContextProvider from "./contexts/PersonalTasksContext";

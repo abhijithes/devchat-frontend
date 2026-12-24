@@ -1,36 +1,23 @@
 import { endpoints } from "../constant/constant";
+import type { Task, TaskInput } from "../types/personal-tasks";
 import api from "../utils/axios";
-import type {
-  Task,
-  CreateTaskInput,
-  UpdateTaskInput,
-  TaskFilters,
-} from "../types/personal-tasks";
 
 const BASE = endpoints.personaTasks;
 
-export const taskService = {
-  getAll: async (filters: TaskFilters = {}): Promise<Task[]> => {
-    const params: Record<string, string | boolean> = {};
-    if (filters.completed !== undefined) params.completed = filters.completed;
-    if (filters.priority) params.priority = filters.priority;
+const taskService = {
+  getAll: async (): Promise<Task[]> => {
+    const { data } = await api.get<Task[]>(BASE);
+    // Without a server address, the app gets its own page as the answer.
+    return Array.isArray(data) ? data : [];
+  },
 
-    const { data } = await api.get<Task[]>(BASE, { params });
+  create: async (task: TaskInput): Promise<Task> => {
+    const { data } = await api.post<Task>(BASE, task);
     return data;
   },
 
-  getById: async (id: string): Promise<Task> => {
-    const { data } = await api.get<Task>(`${BASE}/${id}`);
-    return data;
-  },
-
-  create: async (payload: CreateTaskInput): Promise<Task> => {
-    const { data } = await api.post<Task>(BASE, payload);
-    return data;
-  },
-
-  update: async (id: string, payload: UpdateTaskInput): Promise<Task> => {
-    const { data } = await api.put<Task>(`${BASE}/${id}`, payload);
+  update: async (id: string, task: TaskInput): Promise<Task> => {
+    const { data } = await api.put<Task>(`${BASE}/${id}`, task);
     return data;
   },
 

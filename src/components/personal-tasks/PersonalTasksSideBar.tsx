@@ -1,5 +1,5 @@
 import { usePersonalTasks } from "../../contexts/PersonalTasksContext";
-import PersonalTasks from "../../pages/personal-tasks/PersonalTasks";
+import PersonalTasks from "./PersonalTasks";
 import DvcSideBar from "../dvc-side-bar/DvcSideBar";
 
 const PersonalTasksSideBar = () => {

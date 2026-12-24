@@ -7,7 +7,7 @@ import { useSnackBar } from "../components/snack-bar/snack-bar-context";
 import NavBar from "../components/NavBar";
 import ErrorBoundary from "../components/error-boundary/ErrorBoundary";
 import { usePushSetup } from "../utils/usePushSetup";
-import PersonalTasksSideBar from "../components/personal-tasks-side-bar/PersonalTasksSideBar";
+import PersonalTasksSideBar from "../components/personal-tasks/PersonalTasksSideBar";
 
 const AppLayout = () => {
   const { isLoading } = useLoader();
