@@ -16,7 +16,7 @@ import { ProjectTeam } from "../../components/project/ProjectTeam";
 import { TicketList } from "../../components/project/TicketList";
 import type { Project } from "../../types/project";
 
-export const Viewproject = () => {
+const Viewproject = () => {
     const { id } = useParams<{ id: string }>();
     const queryClient = useQueryClient();
     const { showLoader, hideLoader } = useLoader();
@@ -221,3 +221,5 @@ export const Viewproject = () => {
         </div>
     );
 };
+
+export default Viewproject;

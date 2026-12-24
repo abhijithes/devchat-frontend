@@ -1,6 +1,8 @@
+import { lazy, Suspense } from "react";
 import { usePersonalTasks } from "../../contexts/PersonalTasksContext";
-import PersonalTasks from "./PersonalTasks";
 import DvcSideBar from "../dvc-side-bar/DvcSideBar";
+
+const PersonalTasks = lazy(() => import("./PersonalTasks"));
 
 const PersonalTasksSideBar = () => {
   const { window, setWindow } = usePersonalTasks();
@@ -10,7 +12,9 @@ const PersonalTasksSideBar = () => {
       onClose={() => setWindow(false)}
       title="Personal Tasks"
     >
-      <PersonalTasks />
+      <Suspense>
+        <PersonalTasks />
+      </Suspense>
     </DvcSideBar>
   );
 };

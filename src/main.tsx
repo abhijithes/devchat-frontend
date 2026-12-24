@@ -11,6 +11,15 @@ import { applyTheme, watchTheme } from "./utils/theme";
 applyTheme();
 watchTheme();
 
+// A new version of the app replaces the files of the pages. Someone who still has the old
+// one open then can't load a page they haven't opened yet, so the app is loaded again, once.
+window.addEventListener("vite:preloadError", () => {
+  const lastTime = Number(sessionStorage.getItem("DEV_CHATX_RELOADED_AT"));
+  if (Date.now() - lastTime < 60_000) return;
+  sessionStorage.setItem("DEV_CHATX_RELOADED_AT", String(Date.now()));
+  window.location.reload();
+});
+
 // Create a QueryClient instance
 const queryClient = new QueryClient();
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";

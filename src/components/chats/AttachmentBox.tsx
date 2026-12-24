@@ -59,7 +59,7 @@ const AttachmentBox = ({ files }: { files?: MessageFile[] }) => {
     };
 
     return (
-        <div className="w-full space-y-2">
+        <div className="w-full space-y-2 pb-2">
             {/* 🔊 Audio / Voice Messages */}
             {audioFiles.length > 0 && (
                 <div className="flex flex-col gap-2">

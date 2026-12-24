@@ -157,7 +157,7 @@ const NavBar = () => {
                 ref={notificationBoxRef}
                 opened={openNotification}
                 closeNotificationBox={() => setOpenNotification(false)}
-                style="text-gray-600"
+                style="text-gray-600 hover:text-zinc-900"
               />
             </li>
 

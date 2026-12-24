@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { getToken } from "../utils/token";
 import { useLoader } from "../contexts/GlobalLoaderContext";
 import GlobalLoader from "./GlobalLoader";
@@ -29,9 +29,11 @@ const AppLayout = () => {
       {isLogged && <NavBar />}
       {isLoading && <GlobalLoader />}
       <ErrorBoundary resetKey={pathname}>
-        <Outlet />
+        <Suspense fallback={<GlobalLoader />}>
+          <Outlet />
+        </Suspense>
       </ErrorBoundary>
-      <PersonalTasksSideBar />
+      {isLogged && <PersonalTasksSideBar />}
     </>
   );
 };
