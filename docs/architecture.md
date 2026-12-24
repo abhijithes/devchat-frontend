@@ -28,9 +28,11 @@ LoaderProvider                 full-screen loader: useLoader()
 
 `AppLayout` is around everything except `/`. It opens the login page when there is no session and shows the navigation bar. When a page fails, its `ErrorBoundary` shows a message in its place until the address changes. A second one in `main.tsx` is around the whole app.
 
+Every page is a file of its own, loaded when it is opened for the first time. The panel with the personal tasks and the list of emojis are too. When a new version has replaced those files, `main.tsx` loads the app again, once.
+
 ## Session
 
-After login, the browser keeps two things in `localStorage`: `token`, and `DEV_CHATX_USER_URD` with the user's `id`, name, email and picture. Use `src/utils/token.ts` to read them. Login and logout load the page again, so every part starts with the right account.
+After login, the browser keeps two things in `localStorage`: `token`, and `DEV_CHATX_USER_URD` with the user's `id`, name, email and picture. Use `src/utils/token.ts` to read and save them. Login and logout load the page again, so every part starts with the right account.
 
 Other keys: `DEV_CHATX_THEME`, `DEV_CHATS_NOTI_SOUND` (notification sound) and `chatSidebarExpanded`.
 
@@ -65,21 +67,35 @@ Keys in use. Invalidate the one that a change affects:
 | --- | --- |
 | `["projects"]` | Projects in the side bar |
 | `["project", id]`, `["previewTasks", id]` | One project, and its five most urgent tasks |
-| `["tasks", projectId, page, limit, search, sort]` | The task table. `["tasks", projectId]` covers all pages |
+| `["tasks", projectId, { page, limit, search, sort }]` | The task table. `["tasks", projectId]` covers all pages |
 | `["taskDetails", id]` | One task with comments |
 | `["chatList"]` | Chats |
 | `["messages", roomId]`, `["callLogs", roomId]` | An open chat, loaded page by page |
 | `["outbox", roomId]` | Your messages that are on their way or weren't sent. Never loaded from the server |
 | `["notifications"]` | Notifications |
-| `["user", id]` | A profile |
+| `["user", id]` | Your own profile, with what is being typed into it |
+| `["publicProfile", id]` | A profile as others see it |
 | `["users", ...]` | People found by a search |
 | `["accountSettings"]`, `["removalPlan"]` | Active status, and what removing the account would do |
 
-Personal tasks (`PersonalTasks.tsx`) keep their data in the component instead.
+Personal tasks keep their data in `usePersonalTaskList` instead.
+
+## The chat window
+
+`ChatWindow.tsx` only puts the parts of `src/components/chat-window/` together:
+
+| Part | Does |
+| --- | --- |
+| `useChatMessages` | Loads messages and calls, and listens for new ones |
+| `useSendMessage` | Sends, and keeps what wasn't sent |
+| `useEditMessage`, `useDeleteMessage` | In `useMessageActions.ts`. Shown at once, taken back when they fail |
+| `useTypingUsers`, `useTellTyping` | Who is writing |
+| `messageCache.ts` | The only place that changes the loaded messages |
+| `ChatHeader`, `ChatTimeline`, `MessageInput` | What you see, from top to bottom |
 
 ## Live connection
 
-`SocketBaseContext.tsx` opens one connection with the token and joins the room of the open chat. `ChatWindow.tsx` listens for messages and writes them into the `["messages", roomId]` cache. The server announces a message once it is saved, so sending always goes through `useSendMessage` in `src/components/chat-window/`. It shows the message at once, puts the saved one in its place, and keeps a failed one with **Try again** and **Remove**. Your own messages arrive live too, for your other tabs, so `putMessage` skips what is already there.
+`SocketBaseContext.tsx` opens one connection with the token and joins the room of the open chat. `useChatMessages` listens for messages and writes them into the `["messages", roomId]` cache. The server announces a message once it is saved, so sending always goes through `useSendMessage` in `src/components/chat-window/`. It shows the message at once, puts the saved one in its place, and keeps a failed one with **Try again** and **Remove**. Your own messages arrive live too, for your other tabs, so `putMessage` in `messageCache.ts` skips what is already there.
 
 After a lost connection, the app joins the open chat again and loads messages, chats and notifications once more.
 
@@ -97,7 +113,7 @@ Always pass the handler to `off`. Without it, listeners of other components are 
 
 ## Calls
 
-`CallContext.tsx` holds the whole call: `idle`, `calling`, `ringing`, `connecting`, `active`, `ended`. The sound goes directly between the two browsers with WebRTC, and the live connection only sets the call up. `CallOverlay.tsx` shows it on every page.
+`CallContext.tsx` holds the whole call: `idle`, `calling`, `ringing`, `connecting`, `active`, `ended`. The sound goes directly between the two browsers with WebRTC, and the live connection only sets the call up. `CallOverlay.tsx` shows it on every page. In `src/contexts/call/`, `connection.ts` holds the WebRTC connection and `microphone.ts` the microphone.
 
 Every call ends in `finish()`, which saves it. Both sides save the same call under one `callId`, and the chat lists it once, from this person's side. When the connection breaks, the call waits ten seconds for it to come back. `call:handled` stops the ringing in your other tabs.
 
