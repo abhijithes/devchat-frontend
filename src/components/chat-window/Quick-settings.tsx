@@ -2,9 +2,14 @@ import { CodeXml, MessageSquare, Settings } from "lucide-react";
 import { useRef, useState } from "react";
 import { useClickOutside } from "../../utils/useClickOutside";
 
-export const QuickSettings = ({ setMessageType, messsageType }) => {
+interface QuickSettingsProps {
+    messageType: "text" | "code";
+    setMessageType: (type: "text" | "code") => void;
+}
+
+export const QuickSettings = ({ messageType, setMessageType }: QuickSettingsProps) => {
     const [isOpen, setIsOpen] = useState(false);
-    const menuRef = useRef(null);
+    const menuRef = useRef<HTMLDivElement>(null);
 
     useClickOutside(menuRef, () => setIsOpen(false), isOpen);
 
@@ -24,7 +29,7 @@ export const QuickSettings = ({ setMessageType, messsageType }) => {
                         {/* Sliding indicator */}
                         <div
                             className={`absolute top-1 h-[calc(100%-8px)] w-8 rounded-lg shadow transition-all duration-300 ${
-                                messsageType === "code" ? "translate-x-full bg-gray-900" : "translate-x-0 bg-white"
+                                messageType === "code" ? "translate-x-full bg-gray-900" : "translate-x-0 bg-white"
                             }`}
                         />
 
@@ -39,7 +44,7 @@ export const QuickSettings = ({ setMessageType, messsageType }) => {
                             onClick={() => setMessageType("code")}
                             className="relative z-10 flex w-9 items-center justify-center gap-1 text-sm font-medium text-zinc-700"
                         >
-                            <CodeXml size={16} color={messsageType === "code" ? "var(--color-white)" : "var(--color-black)"} />
+                            <CodeXml size={16} color={messageType === "code" ? "var(--color-white)" : "var(--color-black)"} />
                         </button>
                     </div>
                 </div>

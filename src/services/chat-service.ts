@@ -1,7 +1,7 @@
 import { endpoints } from "../constant/constant";
-import type { CallRecord, Message } from "../constant/messages";
+import type { Message } from "../constant/messages";
 import type { BaseUserInfo } from "../constant/types";
-import type { CallLogPage, MessagePage, ServerChat } from "../types/chat";
+import type { MessagePage, ServerChat } from "../types/chat";
 import api from "../utils/axios";
 import { getUserPublicInfo } from "../utils/token";
 import { searchUsers } from "./user-service";
@@ -43,20 +43,5 @@ export const markAsRead = async (roomId: string): Promise<void> => {
 
 export const getMessages = async (roomId: string, cursor: string | null): Promise<MessagePage> => {
     const { data } = await api.get<MessagePage>(endpoints.getChats(roomId, cursor));
-    return data;
-};
-
-type NewCallLog = Omit<CallRecord, "_id" | "callerId" | "peerId" | "createdAt" | "updatedAt"> & {
-    callerId: string;
-    peerId: string;
-};
-
-export const createCallLog = async (call: NewCallLog): Promise<Pick<CallRecord, "roomId" | "callId">> => {
-    const { data } = await api.post<{ callLog: CallRecord }>(endpoints.createCallLog, call);
-    return data.callLog;
-};
-
-export const getCallLogsByRoom = async (roomId: string, cursor: string | null): Promise<CallLogPage> => {
-    const { data } = await api.get<CallLogPage>(endpoints.getCallLogsByRoom(roomId, cursor));
     return data;
 };

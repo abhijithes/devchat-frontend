@@ -1,33 +1,14 @@
-import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Message } from "../../constant/messages";
 import { useSocket } from "../../contexts/SocketBaseContext";
 import { sendMessage } from "../../services/chat-service";
-import type { MessagePages } from "../../types/chat";
 import { errorMessage } from "../../utils/error-message";
 import { getUserPublicInfo } from "../../utils/token";
+import { messagesKey, outboxKey, putMessage } from "./messageCache";
 
 type NewMessage = Pick<Message, "roomId" | "text" | "files" | "messageType">;
 
-// Messages on their way are kept apart from the loaded ones, because loading
-// those again would drop everything the server doesn't have yet.
-const outboxKey = (roomId?: string) => ["outbox", roomId];
-
 const newClientId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
-/** Puts a message from the server into the loaded ones, and takes it out of the outbox if it came from here. */
-export const putMessage = (queryClient: QueryClient, message: Message) => {
-    queryClient.setQueryData<MessagePages>(["messages", message.roomId], (old) => {
-        if (!old?.pages?.length) return old;
-        // It can arrive twice: as the answer to sending it, and live.
-        if (old.pages.some((page) => page.messages.some(({ _id }) => _id === message._id))) return old;
-
-        const [newest, ...older] = old.pages;
-        return { ...old, pages: [{ ...newest, messages: [...newest.messages, message] }, ...older] };
-    });
-    queryClient.setQueryData<Message[]>(outboxKey(message.roomId), (old) =>
-        old?.filter(({ clientId }) => clientId !== message.clientId)
-    );
-};
 
 /** Sends messages to a chat. `outbox` holds the ones that are on their way or failed. */
 export const useSendMessage = (roomId: string | undefined, onSent: () => void) => {
@@ -57,7 +38,7 @@ export const useSendMessage = (roomId: string | undefined, onSent: () => void) =
                 // The server before December 2026 doesn't return the message, and leaves it to
                 // the app to tell the others. Remove this once the new one is live.
                 socket.emit("send_message", { ...message, state: undefined });
-                await queryClient.invalidateQueries({ queryKey: ["messages", message.roomId] });
+                await queryClient.invalidateQueries({ queryKey: messagesKey(message.roomId) });
             }
             discard(message);
             onSent();
@@ -71,6 +52,7 @@ export const useSendMessage = (roomId: string | undefined, onSent: () => void) =
 
     const send = (newMessage: NewMessage) => {
         const user = getUserPublicInfo();
+        if (!user) return;
         const clientId = newClientId();
         const message: Message = {
             ...newMessage,
