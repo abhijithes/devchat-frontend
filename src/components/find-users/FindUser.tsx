@@ -40,7 +40,6 @@ const FindUser = ({
             );
             setFiltered(result);
         }, 200);
-        console.log(defaultValue);
 
         return () => clearTimeout(timeout);
     }, [input, users]);

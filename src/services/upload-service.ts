@@ -28,7 +28,6 @@ export const UploadFiles = async (files: File[]): Promise<UploadResponse> => {
       timeout: 60000,
     }
   );
-  console.log(response.data.files);
   
   return response.data; 
 };

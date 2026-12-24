@@ -25,7 +25,6 @@ export const DropUpMenu = ({ onFileSelect }) => {
             showSnackBar("You can upload a maximum of 4 images at a time.", "error", 3000);
             return;
         }
-        console.log(file);
 
         if (file && file.length > 0) onFileSelect(file);
     };

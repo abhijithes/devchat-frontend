@@ -128,10 +128,6 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
     };
     socket.on("connect", onConnect);
 
-    socket.on("disconnect", (reason) => {
-      console.log("Socket disconnected:", reason);
-    });
-
     socket.on("online_users", (users: string[]) => {
       setOnlineUsers?.(users);
     });
@@ -173,7 +169,6 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
     // Cleanup
     return () => {
       socket.off("connect", onConnect);
-      socket.off("disconnect");
       socket.off("get_notification");
       socket.off("online_users");
     };

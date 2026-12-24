@@ -95,7 +95,6 @@ export const Pinnedprojects = ({ user, handleChange }: { user: UserProjectsType;
                 },
             }
         );
-        // await handleChange();
         return res.data;
     };
 

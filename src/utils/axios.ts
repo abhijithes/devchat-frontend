@@ -31,7 +31,6 @@ function redirectToLogin(redirectTo) {
 api.interceptors.response.use(
   (response) => {
     const redirectTo = response?.data?.redirectTo;
-    console.log('redirecting if...');
     
     if (redirectTo) {
       redirectToLogin(redirectTo);

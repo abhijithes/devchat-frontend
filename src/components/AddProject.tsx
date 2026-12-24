@@ -129,8 +129,7 @@ const AddProject: React.FC<AddProjectProps> = ({ onClose, initialData }) => {
             if (!response.ok) throw new Error("Failed to create project");
             return await response.json();
         },
-        onSuccess: (data) => {
-            console.log(" Project created:", data);
+        onSuccess: () => {
             showSnackBar("Project created successfully", "success", 3000);
 
             // Invalidate projects query to refresh the list
@@ -152,7 +151,6 @@ const AddProject: React.FC<AddProjectProps> = ({ onClose, initialData }) => {
     const updateProject = useMutation({
         mutationFn: async (projectData: { projectName; expectedDays; projectDescription }) => {
             showLoader();
-            console.log("projectID to update:", initialData.projectId);
 
             const response = await api.put(`${endpoints.updateProject(initialData.projectId)}`, {
                 name: projectData.projectName,

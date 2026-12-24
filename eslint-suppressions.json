@@ -47,9 +47,6 @@
   "src/components/chats/AttachmentBox.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
-    },
-    "react-hooks/rules-of-hooks": {
-      "count": 2
     }
   },
   "src/components/chats/ChatSettings.tsx": {

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "lint": "eslint . --max-warnings 13",
+    "lint": "eslint . --max-warnings 12",
     "lint:prune": "eslint . --prune-suppressions",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -16,7 +16,6 @@
   "packageManager": "pnpm@10.28.0",
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
-    "@dnd-kit/modifiers": "^9.0.0",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@emotion/react": "^11.14.0",
@@ -24,7 +23,6 @@
     "@mui/icons-material": "^7.3.2",
     "@mui/material": "^7.3.2",
     "@react-oauth/google": "^0.13.5",
-    "@tailwindcss/line-clamp": "^0.4.4",
     "@tailwindcss/vite": "^4.1.13",
     "@tanstack/react-query": "^5.90.2",
     "axios": "^1.23.0",
@@ -38,12 +36,10 @@
     "react-dom": "^19.1.1",
     "react-router-dom": "^7.9.1",
     "socket.io-client": "^4.8.1",
-    "tailwindcss": "^4.1.13",
-    "use-debounce": "^10.0.6"
+    "tailwindcss": "^4.1.13"
   },
   "devDependencies": {
     "@eslint/js": "^9.33.0",
-    "@tanstack/react-query-devtools": "^5.90.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
     "@types/react": "^19.1.10",

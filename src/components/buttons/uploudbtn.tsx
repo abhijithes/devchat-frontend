@@ -73,7 +73,6 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
                 originalName: file.originalName,
                 fileUrl: file.url,
             }));
-            console.log("Uploading to database:", uploadedDocuments);
 
             const response = await fetch(
                 type === "project"
@@ -96,7 +95,6 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
             }
 
             const data = await response.json();
-            console.log("File uploaded to database", data);
             return data;
         },
         onSuccess: () => {
@@ -110,7 +108,6 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
         mutationFn: async (files: File[]) => {
             // First upload to Cloudinary
             const cloudinaryResponse = await uploadToCloudinaryMutation.mutateAsync(files);
-            console.log("Cloudinary response:", cloudinaryResponse);
 
             // Then upload to database
             await uploadToDatabaseMutation.mutateAsync(cloudinaryResponse);

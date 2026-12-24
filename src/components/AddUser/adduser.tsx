@@ -84,8 +84,7 @@ export default function AddUser({ projectid, usertype, currentMembers = [], owne
             );
             return response.data;
         },
-        onSuccess: (data) => {
-            console.log("Users added successfully:", data);
+        onSuccess: () => {
             // Reset form
             setSelectedUsers([]);
             setSearchTerm("");

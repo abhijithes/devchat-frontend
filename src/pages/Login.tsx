@@ -202,7 +202,6 @@ const AuthForm: React.FC = () => {
                 setError("Invalid or expired OTP. Please try again.");
             }
         } catch (err: unknown) {
-            console.log(err);
             setError(getErrorMessage(err, "Having trouble verifying your OTP. Try later."));
         } finally {
             setVerificationLoading(false);

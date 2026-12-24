@@ -43,20 +43,6 @@ export const QuickSettings = ({ setMessageType, messsageType }) => {
                         </button>
                     </div>
                 </div>
-                {/* <button
-                    className={`flex w-full gap-2 hover:bg-zinc-300 transition-all duration-300 p-2 cursor-pointer rounded-lg ${
-                        isOpen ? "" : "translate-x-10 opacity-0"
-                    }`}
-                >
-                    <ListChevronsUpDown color="violet" /> Option 2
-                </button>
-                <button
-                    className={`flex w-full gap-2 hover:bg-zinc-300 transition-all duration-400 p-2 cursor-pointer rounded-lg ${
-                        isOpen ? "" : "translate-x-10 opacity-0"
-                    }`}
-                >
-                    <ListFilterPlus color="red" /> Option 3
-                </button> */}
             </div>
         </div>
     );

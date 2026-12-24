@@ -105,7 +105,6 @@ export const TaskForm: React.FC<TaskForm> = ({ onSubmit, onClose, initialData, m
                                 ...prev,
                                 assignee: { _id: user?._id, email: user?.email },
                             }));
-                            console.log(task);
                         }}
                         activeStyle="bg-zinc-300"
                         inputStyle="bg-gray-50 rounded-lg"

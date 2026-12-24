@@ -27,28 +27,15 @@ const getDocMeta = (file: any) => {
 };
 
 const AttachmentBox = ({ files }: { files?: any[] }) => {
+    const [isFileOPen, setIsFileOpen] = useState(false);
+    const [opendFIle, setOpenedFile] = useState<string | null>(null);
+
     if (!files || files.length === 0) return null;
     const isImageFile = (file: any) => file.type === "image" || /\.(jpg|jpeg|png|webp|gif)$/i.test(file.url);
     const isAudioFile = (file: any) => file.type === "audio";
     const images = files.filter(isImageFile);
     const audioFiles = files.filter(isAudioFile);
     const documents = files.filter((f) => !isImageFile(f) && !isAudioFile(f));
-
-    // Debug: log audio file data to verify waveform arrives
-    if (audioFiles.length > 0) {
-        console.log(
-            "[AttachmentBox] audioFiles:",
-            audioFiles.map((f) => ({
-                type: f.type,
-                hasWaveform: !!f.waveform,
-                waveformLength: f.waveform?.length,
-                duration: f.duration,
-                url: f.url?.slice(0, 50),
-            })),
-        );
-    }
-    const [isFileOPen, setIsFileOpen] = useState(false);
-    const [opendFIle, setOpenedFile] = useState<string | null>(null);
 
     const handlefileopen = (url) => {
         setIsFileOpen(true);
@@ -167,9 +154,7 @@ const AttachmentBox = ({ files }: { files?: any[] }) => {
 
             <DialogueBox opened={isFileOPen} onClose={() => setIsFileOpen(false)} className="rounded-lg" noPadding>
                 <div className="flex-1 flex justify-end mr-10 m-1">
-                    {/* <a href={opendFIle} download target="_blank" rel="noopener noreferrer"> */}
                     <Download className="" onClick={() => handleDownload(opendFIle)} />
-                    {/* </a> */}
                 </div>
                 <img
                     src={opendFIle}

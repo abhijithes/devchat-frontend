@@ -35,13 +35,10 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
         ]);
 
         if (existing) {
-            console.log("[Push] SW already registered, scope:", existing.scope);
             return existing;
         }
 
-        console.log("[Push] Registering new service worker at /sw.js...");
         const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-        console.log("[Push] SW registered, scope:", registration.scope);
         return registration;
     } catch (error) {
         console.error("[Push] SW registration failed:", error);
@@ -68,21 +65,16 @@ export async function subscribeToPush(token: string): Promise<boolean> {
 
     try {
         const registration = await navigator.serviceWorker.ready;
-        console.log("[Push] SW ready, checking subscription...");
 
         let subscription = await registration.pushManager.getSubscription();
-        console.log("[Push] Existing subscription:", !!subscription);
 
         if (!subscription) {
-            console.log("[Push] Creating new push subscription...");
             subscription = await registration.pushManager.subscribe({
                 userVisibleOnly: true,
                 applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
             });
-            console.log("[Push] Subscription created");
         }
 
-        console.log("[Push] Sending subscription to backend...");
         const response = await fetch(`${api_url}/users/push/subscribe`, {
             method: "POST",
             headers: {
@@ -92,11 +84,7 @@ export async function subscribeToPush(token: string): Promise<boolean> {
             body: JSON.stringify(subscription),
         });
 
-        const body = await response.text();
-        console.log("[Push] Backend response:", response.status, body);
-
         if (response.ok) {
-            console.log("[Push] ✅ Push subscription saved");
             return true;
         }
         return false;
@@ -131,7 +119,6 @@ export async function unsubscribeFromPush(token: string): Promise<boolean> {
             body: JSON.stringify({ endpoint }),
         });
 
-        console.log("[Push] Push subscription removed");
         return true;
     } catch (error) {
         console.error("[Push] Push unsubscribe failed:", error);

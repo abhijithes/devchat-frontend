@@ -46,7 +46,6 @@ const App: React.FC = () => {
                         element={<NoProjectSelected />}
                       />
                       <Route path="/project/:id" element={<Viewproject />} />
-                      {/* <Route path="/addProject" element={<AddProject />} /> */}
                       <Route path="/profile" element={<UserProfile />} />
                       <Route
                         path="/viewprofile/:id"
