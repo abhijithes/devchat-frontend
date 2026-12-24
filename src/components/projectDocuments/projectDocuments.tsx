@@ -1,27 +1,22 @@
 import { useState } from "react";
 import DeleteConformation from "../Conformation/DeleteConformation";
-import { endpoints } from "../../constant/constant";
+import { deleteProjectDocument } from "../../services/project-service";
+import { deleteTaskDocument } from "../../services/task-service";
+import type { StoredDocument } from "../../types/project";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 
-interface Document {
-    fileName: string;
-    originalName: string;
-    fileUrl: string;
-    _id?: String;
-}
-
 interface DocumentProps {
-    documents?: Document[];
+    documents?: StoredDocument[];
     className?: string;
-    maxColumns?: number;
-    id?: String;
+    /** Of the project or task that holds them. */
+    id: string;
     refetch: () => void;
     type?: "project" | "ticket";
 }
 
 const ProjectDocuments: React.FC<DocumentProps> = ({ documents, className = "", id, refetch, type = "project" }) => {
     const [deleteConformationOpen, setDeleteConformationOpen] = useState(false);
-    const [deleteFileID, setDeleteFileId] = useState<String | null>();
+    const [deleteFileID, setDeleteFileId] = useState<string | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const { showSnackBar } = useSnackBar();
 
@@ -30,8 +25,8 @@ const ProjectDocuments: React.FC<DocumentProps> = ({ documents, className = "", 
         setDeleteConformationOpen(false);
     };
 
-    const handedeletemodalopen = (docId) => {
-        setDeleteFileId(docId);
+    const handedeletemodalopen = (docId?: string) => {
+        setDeleteFileId(docId ?? null);
         setDeleteConformationOpen(true);
     };
 
@@ -40,16 +35,7 @@ const ProjectDocuments: React.FC<DocumentProps> = ({ documents, className = "", 
             if (!deleteFileID) return;
             setIsDeleting(true);
 
-            const res = await fetch(
-                type === "project"
-                    ? endpoints.deleteDoc(id, deleteFileID)
-                    : endpoints.deleteTicketDoc(id, deleteFileID),
-                {
-                    method: "DELETE",
-                    headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-                }
-            );
-            if (!res.ok) throw new Error("Failed to delete document");
+            await (type === "project" ? deleteProjectDocument(id, deleteFileID) : deleteTaskDocument(id, deleteFileID));
             refetch();
             handleClose();
             showSnackBar("Document deleted", "success", 3000);

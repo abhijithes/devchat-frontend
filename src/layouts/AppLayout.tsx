@@ -1,37 +1,39 @@
-import { Outlet, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { Suspense, useEffect } from "react";
 import { getToken } from "../utils/token";
 import { useLoader } from "../contexts/GlobalLoaderContext";
 import GlobalLoader from "./GlobalLoader";
 import { useSnackBar } from "../components/snack-bar/snack-bar-context";
 import NavBar from "../components/NavBar";
+import ErrorBoundary from "../components/error-boundary/ErrorBoundary";
 import { usePushSetup } from "../utils/usePushSetup";
-import PersonalTasksSideBar from "../components/personal-tasks-side-bar/PersonalTasksSideBar";
+import PersonalTasksSideBar from "../components/personal-tasks/PersonalTasksSideBar";
 
 const AppLayout = () => {
   const { isLoading } = useLoader();
   const { showSnackBar } = useSnackBar();
-  const [isLogged, setIsLogged] = useState(false);
-  const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   // Auto-register service worker and subscribe to push notifications
   usePushSetup();
 
+  const isLogged = !!getToken();
   useEffect(() => {
-    const token = getToken();
-    setIsLogged(!!token);
-    if (!token) {
-      navigate("/login");
-      showSnackBar("Login to access all features", "error", 3000);
-    }
-  }, [getToken()]);
+    if (!isLogged) showSnackBar("Login to access all features", "error", 3000);
+  }, [isLogged, showSnackBar]);
+
+  if (!isLogged && pathname !== "/login") return <Navigate to="/login" replace />;
 
   return (
     <>
       {isLogged && <NavBar />}
       {isLoading && <GlobalLoader />}
-      <Outlet />
-      <PersonalTasksSideBar />
+      <ErrorBoundary resetKey={pathname}>
+        <Suspense fallback={<GlobalLoader />}>
+          <Outlet />
+        </Suspense>
+      </ErrorBoundary>
+      {isLogged && <PersonalTasksSideBar />}
     </>
   );
 };

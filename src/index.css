@@ -8,10 +8,10 @@
   width: 3px;
 }
 ::-webkit-scrollbar-track {
-  background: rgb(255, 255, 255);
+  background: var(--color-white);
 }
 ::-webkit-scrollbar-thumb {
-  background-color: rgba(0, 0, 0, 0.233);
+  background-color: color-mix(in srgb, var(--color-black) 23%, transparent);
   border-radius: 4px;
 }.no-scrollbar::-webkit-scrollbar {
     display: none;
@@ -45,7 +45,7 @@
   height: 0;
   border-left: 10px solid transparent;
   border-right: 0px solid transparent;
-  border-top: 10px solid #fff; 
+  border-top: 10px solid var(--color-white);
   position: absolute;
   top: 0px;
   left: 0px;
@@ -57,7 +57,7 @@
   height: 0;
   border-left: 0px solid transparent;
   border-right: 10px solid transparent;
-  border-top: 10px solid #fff; 
+  border-top: 10px solid var(--color-white);
   position: absolute;
   top: 0px;
   right: -10px;

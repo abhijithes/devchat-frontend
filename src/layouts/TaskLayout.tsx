@@ -31,20 +31,23 @@ const TaskLayout: React.FC = () => {
   return (
     <div className="flex flex-col mt-16 md:mt-0  md:flex-row min-h-screen ">
       {/* Sidebar */}
-      <div
+      <button
+        type="button"
+        aria-label={shownProjects ? "Hide the projects" : "Show the projects"}
+        aria-expanded={shownProjects}
         onClick={() => setShownProject((prev) => !prev)}
         className={`w-16 h-16 ${
           shownProjects ? "bg-green-500" : "bg-zinc-800 "
         }  rounded-2xl flex items-center justify-center md:hidden fixed  bottom-3 right-3  z-50 active:scale-90 transition-all `}
       >
         {shownProjects ? (
-          <Close htmlColor="white" />
+          <Close className="text-white" />
         ) : (
           <div className="w-full h-full centered ">
-            <DocumentScanner htmlColor="white" />
+            <DocumentScanner className="text-white" />
           </div>
         )}
-      </div>
+      </button>
       <aside
         ref={asideRef}
         className={`

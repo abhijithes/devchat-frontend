@@ -6,54 +6,44 @@ import { Add, SentimentDissatisfied } from "@mui/icons-material";
 import DvcCheckBox from "../buttons/CheckBox";
 import type { BaseUserInfo } from "../../constant/types";
 
-const ListMembers = ({
-  selectType = "single",
-  onSubmit,
-}: {
-  selectType?: "single" | "multiple";
-  onSubmit?: (selectedUsers: BaseUserInfo[]) => void;
-}) => {
+interface ListMembersProps {
+  selectType: "single" | "multiple";
+  /** Gets nobody when it is cancelled. */
+  onSubmit: (selectedUsers: BaseUserInfo[]) => void;
+}
+
+const ListMembers = ({ selectType, onSubmit }: ListMembersProps) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [usersList, setUsersList] = useState<BaseUserInfo[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedUsers, setSelectedUsers] = useState<BaseUserInfo[]>([]);
 
   useEffect(() => {
-    const delayDebounce = setTimeout(() => {
-      const fetchUsers = async () => {
-        try {
-          setLoading(true);
-          const response = await getUserslist(searchTerm);
-          setUsersList(response?.data || []);
-        } catch (error) {
-          console.error("Error fetching users:", error);
-        } finally {
-          setLoading(false);
-        }
-      };
-
-      fetchUsers();
+    const delayDebounce = setTimeout(async () => {
+      try {
+        setLoading(true);
+        setUsersList(await getUserslist(searchTerm));
+      } catch (error) {
+        console.error("Error fetching users:", error);
+      } finally {
+        setLoading(false);
+      }
     }, 300);
 
     return () => clearTimeout(delayDebounce);
   }, [searchTerm]);
 
-  const isSelected = (user: BaseUserInfo) => {
-    return selectedUsers.some((u) => u._id === user._id);
-  };
+  const isSelected = (user: BaseUserInfo) => selectedUsers.some((u) => u._id === user._id);
 
   const toggleSelect = (user: BaseUserInfo) => {
-    if (selectType === "single") {
-      // Single select - always replace
-      setSelectedUsers([user]);
-    } else {
-      // Multiple select toggle logic
-      if (isSelected(user)) {
-        setSelectedUsers(selectedUsers.filter((u) => u._id !== user._id));
-      } else {
-        setSelectedUsers([...selectedUsers, user]);
-      }
-    }
+    if (selectType === "single") setSelectedUsers([user]);
+    else if (isSelected(user)) setSelectedUsers(selectedUsers.filter((u) => u._id !== user._id));
+    else setSelectedUsers([...selectedUsers, user]);
+  };
+
+  const submit = (users: BaseUserInfo[]) => {
+    onSubmit(users);
+    setSelectedUsers([]);
   };
 
   return (
@@ -86,54 +76,44 @@ const ListMembers = ({
 
       {/* Users List */}
       <ul className="max-h-[50vh] overflow-auto pr-2">
-        {usersList?.map((user: BaseUserInfo) => (
+        {usersList.map((user) => (
           <li
             key={user._id}
-            onClick={() => toggleSelect(user)}
-            className={`flex justify-between gap-x-6 py-5 hover:bg-zinc-100 px-3 rounded-md cursor-pointer ${
-              isSelected(user) ? "bg-zinc-200" : ""
-            }`}
+            className={`flex items-center hover:bg-zinc-100 px-3 rounded-md ${isSelected(user) ? "bg-zinc-200" : ""}`}
           >
-            <div className="flex min-w-0 gap-x-4">
-              <UserIcon user={user} />
-              <div className="min-w-0 flex-auto">
-                <p className="text-sm/6 font-semibold text-black truncate">
-                  {user.firstName} {user.lastName}
-                </p>
-                <p className="mt-1 truncate text-xs/5 text-gray-400">
-                  {user.email}
-                </p>
-              </div>
-            </div>
+            <UserIcon user={user} />
+            <button
+              type="button"
+              aria-pressed={isSelected(user)}
+              onClick={() => toggleSelect(user)}
+              className="flex-1 min-w-0 px-4 py-5 text-left cursor-pointer"
+            >
+              <p className="text-sm/6 font-semibold text-black truncate">
+                {user.firstName} {user.lastName}
+              </p>
+              <p className="mt-1 truncate text-xs/5 text-gray-400">{user.email}</p>
+            </button>
 
-            {/* Checkbox for multiple select */}
             {selectType === "multiple" && (
-              <div>
-                <DvcCheckBox
-                  checked={isSelected(user)}
-                  onChange={() => toggleSelect(user)}
-                />
-              </div>
+              <DvcCheckBox
+                label={`Select ${user.firstName}`}
+                checked={isSelected(user)}
+                onChange={() => toggleSelect(user)}
+              />
             )}
           </li>
         ))}
       </ul>
       <div className="flex gap-2">
         <button
-          onClick={() => {
-            setSelectedUsers([]);
-            onSubmit && onSubmit([]);
-          }}
+          onClick={() => submit([])}
           className="!w-full mt-5 !py-3 input-grad-btn-invert disabled:opacity-55"
         >
           Cancel
         </button>
         <button
           disabled={selectedUsers.length === 0}
-          onClick={() => {
-            onSubmit(selectedUsers);
-            setSelectedUsers([]);
-          }}
+          onClick={() => submit(selectedUsers)}
           className="!w-full mt-5 !py-3 input-grad-btn disabled:opacity-55"
         >
           <Add /> Go to chat

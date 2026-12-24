@@ -1,26 +1,22 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { endpoints } from "../../constant/constant";
-import api from "../../utils/axios";
+import { createTask } from "../../services/task-service";
 import DialogueBox from "../dailogue-box/dialogueBox";
 import { TaskForm } from "./TaskForm";
-import type { Member } from "./TaskTypes";
+import type { BaseUserInfo } from "../../constant/types";
+import type { TaskInput } from "../../types/task";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 
 interface AddTaskProps {
     onClose: () => void;
-    member: Member[];
+    member: BaseUserInfo[];
     projectId: string;
 }
 
-const createTask = async ({ projectId, taskData }) => {
-    const res = await api.post(endpoints.createTask(projectId), taskData);
-    return res.data;
-};
 export const AddTask: React.FC<AddTaskProps> = ({ onClose, member, projectId }) => {
     const queryClient = useQueryClient();
     const { showSnackBar } = useSnackBar();
     const mutation = useMutation({
-        mutationFn: createTask,
+        mutationFn: (task: TaskInput) => createTask(projectId, task),
         onError: (error) => {
             showSnackBar(`Task Creation Failed: ${error}`, "error", 3000);
         },
@@ -30,13 +26,9 @@ export const AddTask: React.FC<AddTaskProps> = ({ onClose, member, projectId }) 
             onClose();
         },
     });
-    const onSubmit = (taskData) => {
-        mutation.mutate({ projectId, taskData });
-    };
-    const onclose = () => onClose();
     return (
-        <DialogueBox onClose={() => onClose()}>
-            <TaskForm onSubmit={onSubmit} onClose={onclose} members={member} isLoading={mutation.isPending} />
+        <DialogueBox onClose={onClose}>
+            <TaskForm onSubmit={mutation.mutate} onClose={onClose} members={member} isLoading={mutation.isPending} />
         </DialogueBox>
     );
 };

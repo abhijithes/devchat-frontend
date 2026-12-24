@@ -2,9 +2,9 @@ import { ChevronDown, Copy, Info, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 interface DropDownProbs {
-    copyMessage?: () => void;
-    openDeletemodel?: () => void;
-    onEdit?: () => void;
+    copyMessage: () => void;
+    openDeletemodel: () => void;
+    onEdit: () => void;
     showOperations?: boolean;
 }
 
@@ -38,7 +38,7 @@ export const DropDown: React.FC<DropDownProbs> = ({ copyMessage, openDeletemodel
                         className={`w-full rounded-lg hover:bg-green-100 flex gap-2 p-2 transition-all duration-300  ${
                             isopen ? "" : "translate-x-10"
                         }`}
-                        onClick={() => copyMessage()}
+                        onClick={copyMessage}
                     >
                         <Copy size={18} /> Copy
                     </button>

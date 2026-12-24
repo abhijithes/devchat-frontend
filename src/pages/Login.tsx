@@ -1,23 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
-import { endpoints } from "../constant/constant";
-import { sendOtp, signInWithGoogle, verifyOtp } from "../services/auth-service";
+import { login, register, sendOtp, signInWithGoogle, verifyOtp, type Session } from "../services/auth-service";
 import Spinner from "../components/loaders/Spinner";
 import { useSnackBar } from "../components/snack-bar/snack-bar-context";
-
-type AuthResponse = {
-    token?: string;
-    jwt?: string;
-    accessToken?: string;
-    session?: string;
-    publicData?: unknown;
-    user?: unknown;
-    message?: string;
-};
+import { saveSession } from "../utils/token";
 
 const AuthForm: React.FC = () => {
-    const navigate = useNavigate();
     const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
     const googleButtonWrapperRef = useRef<HTMLDivElement>(null);
     const [isLogin, setIsLogin] = useState(true);
@@ -38,6 +26,8 @@ const AuthForm: React.FC = () => {
     const [success, setSuccess] = useState("");
     const [otpVisible, setOtpVisible] = useState(false);
     const [verified, setVerified] = useState(false);
+    // Proof from the server that this email was verified. Sign-up sends it along.
+    const [verificationToken, setVerificationToken] = useState("");
 
     const { showSnackBar } = useSnackBar();
 
@@ -60,21 +50,10 @@ const AuthForm: React.FC = () => {
         return err instanceof Error ? err.message : fallback;
     };
 
-    const completeLogin = (data: AuthResponse) => {
-        const token = data.token || data.jwt || data.accessToken || data.session;
-        const publicData = data.publicData || data.user;
-
-        if (!token) {
-            throw new Error("Login succeeded, but no session token was returned");
-        }
-
-        localStorage.setItem("token", token);
-
-        if (publicData) {
-            localStorage.setItem("DEV_CHATX_USER_URD", JSON.stringify(publicData));
-        }
-
-        navigate("/");
+    const completeLogin = ({ token, publicData }: Session) => {
+        saveSession(token, publicData);
+        // A full page load, so everything starts with the new account's token.
+        window.location.assign("/");
     };
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -82,6 +61,12 @@ const AuthForm: React.FC = () => {
             ...prev,
             [e.target.name]: e.target.value,
         }));
+        // Another email has to be verified again
+        if (e.target.name === "email") {
+            setOtpVisible(false);
+            setVerified(false);
+            setVerificationToken("");
+        }
     };
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -98,26 +83,12 @@ const AuthForm: React.FC = () => {
 
         setLoading(true);
         try {
-            const endpoint = isLogin ? endpoints.login : endpoints.register;
-            const payload = isLogin ? { email, password } : { firstName, lastName, email, password };
-
-            const response = await fetch(endpoint, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                },
-                body: JSON.stringify(payload),
-            });
-
-            const data = (await response.json()) as AuthResponse;
-
-            if (!response.ok) throw new Error(data.message || "Something went wrong");
-
-            if (isLogin && response.ok) {
+            if (isLogin) {
+                const session = await login(email, password);
                 setSuccess("Login successful!");
-                completeLogin(data);
+                completeLogin(session);
             } else {
+                await register({ firstName, lastName, email, password, verificationToken });
                 setSuccess("Account created successfully!");
                 setIsLogin(true);
             }
@@ -159,14 +130,10 @@ const AuthForm: React.FC = () => {
         setVerificationLoading(true);
         setError("");
         try {
-            const response = await sendOtp(email);
-            if (response.status === 200) {
-                setSuccess("An OTP has been sent to your email");
-                setOtpVisible(true);
-                showSnackBar("Currently in Beta — please check your spam folder.", "info", 4000);
-            } else {
-                setError("Failed to send OTP. Try again later.");
-            }
+            await sendOtp(email);
+            setSuccess("An OTP has been sent to your email");
+            setOtpVisible(true);
+            showSnackBar("Currently in Beta — please check your spam folder.", "info", 4000);
         } catch (err: unknown) {
             setError(getErrorMessage(err, "Having issues with email verification. Try later."));
         } finally {
@@ -185,16 +152,12 @@ const AuthForm: React.FC = () => {
         setVerificationLoading(true);
         setError("");
         try {
-            const response = await verifyOtp(email, otp);
-            if (response.status === 200) {
-                setSuccess("Your OTP was verified successfully!");
-                setOtpVisible(false);
-                setVerified(true);
-            } else {
-                setError("Invalid or expired OTP. Please try again.");
-            }
+            const answer = await verifyOtp(email, otp);
+            setSuccess("Your OTP was verified successfully!");
+            setOtpVisible(false);
+            setVerified(true);
+            setVerificationToken(answer.verificationToken ?? "");
         } catch (err: unknown) {
-            console.log(err);
             setError(getErrorMessage(err, "Having trouble verifying your OTP. Try later."));
         } finally {
             setVerificationLoading(false);

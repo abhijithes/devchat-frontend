@@ -1,23 +1,24 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
-const PersonalTasksContext = createContext(undefined);
+interface PersonalTasksContextType {
+  /** Whether the panel with the personal tasks is open. */
+  window: boolean;
+  setWindow: (open: boolean) => void;
+}
 
-const PersonalTasksContextProvider = ({ children }) => {
+const PersonalTasksContext = createContext<PersonalTasksContextType | undefined>(undefined);
+
+const PersonalTasksContextProvider = ({ children }: { children: ReactNode }) => {
   const [window, setWindow] = useState(false);
 
- 
-  return (
-    <PersonalTasksContext.Provider value={{window,setWindow}}>
-      {children}
-    </PersonalTasksContext.Provider>
-  );
+  const value = useMemo(() => ({ window, setWindow }), [window]);
+  return <PersonalTasksContext.Provider value={value}>{children}</PersonalTasksContext.Provider>;
 };
 
 export default PersonalTasksContextProvider;
 
-interface PersonalTasksContextType {
-  window: boolean;
-  setWindow: any;
-}
-
-export const usePersonalTasks = () => useContext(PersonalTasksContext) as PersonalTasksContextType;
+export const usePersonalTasks = () => {
+  const context = useContext(PersonalTasksContext);
+  if (!context) throw new Error("usePersonalTasks must be used within PersonalTasksContextProvider");
+  return context;
+};

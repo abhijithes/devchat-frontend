@@ -1,30 +1,22 @@
 export type Priority = "low" | "medium" | "high";
 
+/** A task of your own to-do list. The tasks of a project are in task.ts. */
 export interface Task {
   id: string;
   title: string;
   description?: string;
-  user : string;
   completed: boolean;
   priority: Priority;
-  dueDate?: string; // ISO string
-  createdAt: number; // epoch ms
+  /** ISO date */
+  dueDate?: string;
+  /** Milliseconds since 1970 */
+  createdAt: number;
 }
 
-/** Payload for creating a task — server fills id/createdAt/completed */
-export interface CreateTaskInput {
+export interface TaskInput {
   title: string;
   description?: string;
-  priority?: Priority;
-  dueDate?: string | Date;
-  completed?: boolean;
-}
-
-/** Payload for updating a task — all fields optional */
-export type UpdateTaskInput = Partial<CreateTaskInput>;
-
-/** Query params for GET /tasks */
-export interface TaskFilters {
-  completed?: boolean;
-  priority?: Priority;
+  priority: Priority;
+  /** ISO date. null removes it. */
+  dueDate?: string | null;
 }

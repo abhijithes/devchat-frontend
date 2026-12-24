@@ -20,4 +20,9 @@ export default tseslint.config([
       globals: globals.browser,
     },
   },
+  {
+    // A context's hook belongs beside its provider. Changing one of these files reloads the page.
+    files: ['src/contexts/*.tsx', 'src/components/snack-bar/snack-bar-context.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ])

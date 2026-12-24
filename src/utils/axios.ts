@@ -1,49 +1,28 @@
-import axios from "axios";
+import axios, { AxiosError } from "axios";
 
+/** Every request to the server goes through this one. */
 const api = axios.create({
   headers: { "Content-Type": "application/json" },
   withCredentials: true,
 });
 
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem("token");
-    if (token) config.headers.Authorization = `Bearer ${token}`;
-    return config;
-  },
-  (error) => Promise.reject(error),
-);
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("token");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
 
-function redirectToLogin(redirectTo) {
-  if (!redirectTo) return;
-
-  const alreadyOnLogin = window.location.pathname.includes("/login");
-
-  try {
-    const target = new URL(redirectTo, window.location.origin);
-    if (alreadyOnLogin) return;
-    window.location.replace(target.toString());
-  } catch {
-    if (!alreadyOnLogin) window.location.replace(redirectTo);
-  }
+/** The server sends `redirectTo` when the session is over. The start and the login page need none. */
+function redirectToLogin(redirectTo: string) {
+  const { pathname, origin } = window.location;
+  if (pathname === "/" || pathname.includes("/login")) return;
+  window.location.replace(new URL(redirectTo, origin).toString());
 }
 
-api.interceptors.response.use(
-  (response) => {
-    const redirectTo = response?.data?.redirectTo;
-    console.log('redirecting if...');
-    
-    if (redirectTo) {
-      redirectToLogin(redirectTo);
-      return Promise.reject(new axios.Cancel("Redirecting to login"));
-    }
-    return response;
-  },
-  (error) => {
-    const redirectTo = error?.response?.data?.redirectTo;
-    if (redirectTo) redirectToLogin(redirectTo);
-    return Promise.reject(error);
-  },
-);
+api.interceptors.response.use(undefined, (error: AxiosError<{ redirectTo?: string } | undefined>) => {
+  const redirectTo = error.response?.data?.redirectTo;
+  if (redirectTo) redirectToLogin(redirectTo);
+  return Promise.reject(error);
+});
 
 export default api;
