@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useEffect } from "react";
@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { me, renderApp, signIn } from "../../test/helpers";
 import { API, server } from "../../test/server";
 import { fakeSocket } from "../../test/socket";
+import type { ChatsListType } from "../../contexts/chatListContext";
 
 // Loaded after signing in, because the chat requests read the token when their module loads.
 signIn();
@@ -15,7 +16,7 @@ const { CallProvider } = await import("../../contexts/CallContext");
 const { default: ChatWindow } = await import("./ChatWindow");
 
 const ben = { _id: "u-ben", firstName: "Ben", lastName: "Roy", email: "ben@example.com" };
-const chat = { roomId: "room-1", type: "private", user: ben, allMembers: [ben], unreadCount: 0, hasUnread: false };
+const chat: ChatsListType = { roomId: "room-1", type: "private", user: ben, allMembers: [ben], unreadCount: 0, hasUnread: false };
 const message = (_id: string, text: string, senderId: object = ben) => ({
     _id,
     text,
@@ -84,9 +85,154 @@ describe("an open chat", () => {
         await waitFor(() =>
             expect(requests.at(-1)).toEqual({
                 authorization: "Bearer token-of-asha",
-                body: { roomId: "room-1", text: "Hi Ben", files: [], messageType: "text" },
+                body: { roomId: "room-1", text: "Hi Ben", files: [], messageType: "text", clientId: expect.any(String) },
             })
         );
+    });
+
+    const type = (text: string) => userEvent.type(screen.getByPlaceholderText("Add message..."), `${text}{Enter}`);
+    const bubbleOf = (text: string) => screen.getByText(text, bubble).closest<HTMLElement>(".group")!;
+
+    it("uses the saved message right away, so it can be changed and deleted", async () => {
+        const changed: string[] = [];
+        server.use(
+            http.post(`${API}/message/create`, () =>
+                HttpResponse.json({ data: message("m-2", "Hi Ben", { ...me, _id: me.id }) }, { status: 201 })
+            ),
+            http.patch(`${API}/message/update/:id`, ({ params }) => {
+                changed.push(`edit ${params.id}`);
+                return HttpResponse.json({});
+            }),
+            http.delete(`${API}/message/delete/:id`, ({ params }) => {
+                changed.push(`delete ${params.id}`);
+                return HttpResponse.json({});
+            })
+        );
+        await openChat();
+        await type("Hi Ben");
+        await waitFor(() => expect(within(bubbleOf("Hi Ben")).getByText("delivered")).toBeTruthy());
+
+        await userEvent.click(within(bubbleOf("Hi Ben")).getByRole("button", { name: "Edit" }));
+        await type("!");
+        await userEvent.click(within(bubbleOf("Hi Ben!")).getByRole("button", { name: "Delete" }));
+        await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+        await waitFor(() => expect(changed).toEqual(["edit m-2", "delete m-2"]));
+        expect(screen.queryByText("Hi Ben!", bubble)).toBeNull();
+    });
+
+    it("says when a message wasn't sent, keeps it, and sends it again", async () => {
+        let works = false;
+        server.use(
+            http.post(`${API}/message/create`, () =>
+                works
+                    ? HttpResponse.json({ data: message("m-2", "Hi Ben", { ...me, _id: me.id }) }, { status: 201 })
+                    : HttpResponse.error()
+            )
+        );
+        await openChat();
+        await type("Hi Ben");
+        await screen.findByText(/wasn't sent/);
+        expect(within(bubbleOf("Hi Ben")).getByText("not sent")).toBeTruthy();
+
+        // Loading the messages again doesn't drop it.
+        fakeSocket.receive("connect");
+        fakeSocket.receive("connect");
+        await waitFor(() => expect(requests.length).toBeGreaterThan(1));
+        expect(screen.getByText("Hi Ben", bubble)).toBeTruthy();
+
+        works = true;
+        await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+        await waitFor(() => expect(within(bubbleOf("Hi Ben")).getByText("delivered")).toBeTruthy());
+        expect(screen.queryByText(/wasn't sent/)).toBeNull();
+        expect(screen.getAllByText("Hi Ben", bubble)).toHaveLength(1);
+    });
+
+    it("works with a server that doesn't return the saved message yet", async () => {
+        let saved = false;
+        server.use(
+            http.post(`${API}/message/create`, () => {
+                saved = true;
+                return HttpResponse.json({ success: true }, { status: 201 });
+            }),
+            http.get(`${API}/message/get-messages/room-1`, () => {
+                const messages = [message("m-1", "Hello from Ben")];
+                if (saved) messages.push(message("m-2", "Hi Ben", { ...me, _id: me.id }));
+                return HttpResponse.json({ messages, nextCursor: null, hasMore: false });
+            })
+        );
+        await openChat();
+        await type("Hi Ben");
+        await waitFor(() => expect(within(bubbleOf("Hi Ben")).getByText("delivered")).toBeTruthy());
+        expect(screen.getAllByText("Hi Ben", bubble)).toHaveLength(1);
+        expect(fakeSocket.sent.find(({ event }) => event === "send_message")?.data).toMatchObject({ text: "Hi Ben", roomId: "room-1" });
+    });
+
+    it("shows your own messages from another tab, once", async () => {
+        await openChat();
+        const own = message("m-5", "From my phone", { ...me, _id: me.id });
+        fakeSocket.receive("receive_message", own);
+        fakeSocket.receive("receive_message", own);
+        await screen.findByText("From my phone", bubble);
+        expect(screen.getAllByText("From my phone", bubble)).toHaveLength(1);
+    });
+
+    it("joins the live room again after a lost connection and loads what was missed", async () => {
+        await openChat();
+        fakeSocket.receive("connect");
+        const joins = () => fakeSocket.sent.filter(({ event, data }) => event === "join_room" && data === "room-1").length;
+        const before = [joins(), requests.length];
+        fakeSocket.receive("disconnect", "transport close");
+        fakeSocket.receive("connect");
+        expect(joins()).toBe(before[0] + 1);
+        await waitFor(() => expect(requests.length).toBe(before[1] + 1));
+    });
+
+    it("lists a call once, from this person's side, and loads older calls", async () => {
+        const call = (callId: string, callerId: object, peerId: object, day: number, _id = callId) => ({
+            _id,
+            callId,
+            callerId,
+            peerId,
+            roomId: "room-1",
+            kind: "audio",
+            direction: "outgoing",
+            status: "connected",
+            durationSec: 65,
+            startedAt: `2026-01-0${day}T10:00:00Z`,
+            endedAt: `2026-01-0${day}T10:02:00Z`,
+        });
+        const asha = { ...me, _id: me.id };
+        const cursors: (string | null)[] = [];
+        server.use(
+            http.get(`${API}/call/call-log/room-1`, ({ request }) => {
+                const cursor = new URL(request.url).searchParams.get("cursor");
+                cursors.push(cursor);
+                return HttpResponse.json(
+                    cursor
+                        ? { callLogs: [call("old", asha, ben, 1)], nextCursor: null, hasMore: false }
+                        : {
+                              callLogs: [call("new", ben, asha, 3), call("new", ben, asha, 3, "second-copy")],
+                              nextCursor: "2026-01-03T10:02:00.000Z_new",
+                              hasMore: true,
+                          }
+                );
+            })
+        );
+        await openChat();
+        await screen.findByText("Outgoing · Voice call · 1:05");
+        expect(screen.getAllByText("Incoming · Voice call · 1:05")).toHaveLength(1);
+        expect(cursors).toEqual(["", "2026-01-03T10:02:00.000Z_new"]);
+    });
+
+    it("can't be written to when the other person has removed their account", async () => {
+        chat.user = { ...ben, removed: true };
+        try {
+            await openChat();
+            expect(screen.getByText(/removed their account/)).toBeTruthy();
+            expect(screen.queryByPlaceholderText("Add message...")).toBeNull();
+        } finally {
+            chat.user = ben;
+        }
     });
 
     it("follows new, edited and deleted messages of other people live", async () => {

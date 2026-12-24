@@ -33,15 +33,11 @@ const getChatsList = async () => {
 };
 
 const sendMessage = async (messageData: any) => {
-    console.log("mutation function called");
-
     const response = await axios.post(endpoints.sendMessage, messageData, generalHeader);
     return response;
 };
 
 const UpdateMessage = async (messageData: any) => {
-    console.log("up");
-
     const response = await axios.patch(
         endpoints.updateMessage(messageData.id),
         { text: messageData.text },

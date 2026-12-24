@@ -6,10 +6,17 @@ import { useEffect, useState } from "react";
 import GroupIcon from "../components/userIcon/groupIcon";
 import { getSidebarExpanded } from "../components/chats/ChatSettings";
 
+/** Stands in for the chat list when there is nothing to list. */
+const EmptyChatList = ({ failed }: { failed: boolean }) => (
+    <p className="p-4 text-sm text-center text-zinc-500">
+        {failed ? "Your chats couldn't be loaded. Please check your connection and reload the page." : "No chats yet. Press New chat to start one."}
+    </p>
+);
+
 const ChatLayout: React.FC = () => {
     const navigate = useNavigate();
     const path = useParams();
-    const { usersInChat, setActiveChat, onlineUsers } = useUsersInChat();
+    const { usersInChat, setActiveChat, onlineUsers, isLoadingChats, isChatListError } = useUsersInChat();
     const [roomId, setRoomId] = useState<string | undefined>(path.roomId);
 
     const [sidebarExpanded, setSidebarExpanded] = useState(getSidebarExpanded);
@@ -27,6 +34,10 @@ const ChatLayout: React.FC = () => {
         }
     }, [path, usersInChat]);
 
+    // Leaving the chats closes the open one. Otherwise the server takes its
+    // messages as seen here, and no notification is sent for them.
+    useEffect(() => () => setActiveChat(null), [setActiveChat]);
+
     const handleUserClick = (chat: ChatsListType) => {
         navigate(`/chat/${chat.roomId}`);
         if (chat.hasUnread) {
@@ -35,28 +46,34 @@ const ChatLayout: React.FC = () => {
     };
 
     const isMobileView = !path.id;
-    const isLoading = usersInChat.length === 0;
+    const isEmpty = !isLoadingChats && usersInChat.length === 0;
 
     return (
-        <div className="w-full h-screen flex items-center overflow-hidden">
-            {/* Left Sidebar - hidden on mobile */}
-            <div className="w-max h-screen hidden md:block">
+        <div className="w-full h-screen flex flex-col md:flex-row md:items-center overflow-hidden">
+            {/* New chat and settings: a row above the list on phones, the left sidebar on desktop */}
+            <div className="w-full md:w-max md:h-screen shrink-0 bg-white pt-14 md:pt-0">
                 <ChatSideBar />
             </div>
 
-            {/* Chat Content - desktop only */}
-            <main className="hidden md:block h-screen flex-1 bg-zinc-100 p-2 md:p-6 md:pt-14 pb-3 overflow-y-auto">
+            {/* The open chat. There is only one, or every message would arrive twice.
+                On phones it slides in over the list, on desktop it is the middle column. */}
+            <main
+                className={`fixed inset-0 z-40 bg-zinc-100 pt-14 transition-transform duration-300 ease-in-out ${
+                    isMobileView ? "translate-x-full" : "translate-x-0"
+                } md:static md:z-auto md:translate-none md:transition-none md:h-screen md:flex-1 md:min-w-0 md:p-6 md:pt-14 md:pb-3 md:overflow-y-auto`}
+            >
                 <Outlet />
             </main>
 
             {/* Mobile: chat list as main view */}
             <div
-                className={`md:hidden w-full h-full bg-white flex flex-col overflow-hidden pt-14 ${
+                className={`md:hidden w-full flex-1 min-h-0 bg-white flex flex-col overflow-hidden ${
                     !isMobileView ? "hidden" : ""
                 }`}
             >
                 <div className="flex-1 overflow-y-auto no-scrollbar">
-                    {isLoading
+                    {isEmpty && <EmptyChatList failed={isChatListError} />}
+                    {isLoadingChats
                         ? /* Mobile Skeleton Loader */
                           Array.from({ length: 8 }).map((_, index) => (
                               <div
@@ -139,15 +156,6 @@ const ChatLayout: React.FC = () => {
                 </div>
             </div>
 
-            {/* Mobile: chat window slides in from right */}
-            <div
-                className={`md:hidden fixed inset-0 z-40 bg-zinc-100 pt-14 transition-transform duration-300 ease-in-out ${
-                    isMobileView ? "translate-x-full" : "translate-x-0"
-                }`}
-            >
-                <Outlet />
-            </div>
-
             {/* Right Sidebar - desktop only */}
             <aside
                 className={`hidden md:flex h-full flex-col overflow-hidden transition-all duration-300 ease-in-out  no-scrollbar ${
@@ -156,7 +164,8 @@ const ChatLayout: React.FC = () => {
             >
                 {/* Chat list */}
                 <div className="flex-1 overflow-y-auto no-scrollbar">
-                    {isLoading ? (
+                    {isEmpty && <EmptyChatList failed={isChatListError} />}
+                    {isLoadingChats ? (
                         sidebarExpanded ? (
                             /* ===== Desktop Expanded Skeleton ===== */
                             Array.from({ length: 10 }).map((_, index) => (

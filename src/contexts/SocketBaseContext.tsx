@@ -60,7 +60,8 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
   const audioRef = useRef(new Audio(NotifationSoundOne));
 
   const { activeChat, setOnlineUsers } = useUsersInChat();
-  const prevRoomRef = useRef<string | null>(null);
+  const openRoomRef = useRef<string | null>(null);
+  const wasConnectedRef = useRef(false);
 
   const playAudio = () => {
     audioRef.current.currentTime = 0;
@@ -112,13 +113,20 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
     }
 
     // ---- SOCKET LISTENERS ----
-    socket.on("connect", () => {
+    // Also runs after every lost connection. The server then knows nothing about
+    // the chat that is open here, and nothing that was sent meanwhile arrived.
+    const onConnect = () => {
       if (user) socket.emit("register", user.id);
-    });
 
-    socket.on("reconnect", () => {
-      if (user) socket.emit("register", user.id);
-    });
+      if (wasConnectedRef.current) {
+        if (openRoomRef.current) socket.emit("join_room", openRoomRef.current);
+        queryClient.invalidateQueries({ queryKey: ["messages"] });
+        queryClient.invalidateQueries({ queryKey: ["chatList"] });
+        queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      }
+      wasConnectedRef.current = true;
+    };
+    socket.on("connect", onConnect);
 
     socket.on("disconnect", (reason) => {
       console.log("Socket disconnected:", reason);
@@ -164,9 +172,8 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
 
     // Cleanup
     return () => {
-      socket.off("connect");
+      socket.off("connect", onConnect);
       socket.off("disconnect");
-      socket.off("reconnect");
       socket.off("get_notification");
       socket.off("online_users");
     };
@@ -174,17 +181,13 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
 
   // JOIN / LEAVE CHAT ROOMS
   useEffect(() => {
-    const newRoom = activeChat?.roomId;
+    const newRoom = activeChat?.roomId ?? null;
+    if (newRoom === openRoomRef.current) return;
 
-    if (prevRoomRef.current && prevRoomRef.current !== newRoom) {
-      socket.emit("leave_room", prevRoomRef.current);
-    }
-
-    if (newRoom) {
-      socket.emit("join_room", newRoom);
-      prevRoomRef.current = newRoom;
-    }
-  }, [activeChat]);
+    if (openRoomRef.current) socket.emit("leave_room", openRoomRef.current);
+    if (newRoom) socket.emit("join_room", newRoom);
+    openRoomRef.current = newRoom;
+  }, [activeChat?.roomId]);
 
   const throattleMessage = throttle(() => {
     queryClient.invalidateQueries({ queryKey: ["chatList"] });

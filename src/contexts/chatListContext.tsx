@@ -28,7 +28,9 @@ interface UsersInChatContextType {
   setActiveChat?: React.Dispatch<React.SetStateAction<ChatsListType | null>>;
   onlineUsers?: string[];
   setOnlineUsers?: React.Dispatch<React.SetStateAction<string[]>>;
-  addUserToChat: (user: BaseUserInfo, roomId: string) => void;
+  /** The first load of the chat list: still running, or failed. */
+  isLoadingChats: boolean;
+  isChatListError: boolean;
   removeUserFromChat: (_id: string) => void;
   clearUsers: () => void;
 }
@@ -41,7 +43,7 @@ export const UsersInChatProvider = ({ children }: { children: ReactNode }) => {
 
   const [activeChat, setActiveChat] = useState<ChatsListType | null>(null);
 
-  const { data: chatsList } = useQuery({
+  const { data: chatsList, isPending, isError } = useQuery({
     queryKey: ["chatList"],
     queryFn: async () => await getChatsList(),
   });
@@ -66,16 +68,6 @@ export const UsersInChatProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [chatsList]);
 
-  const addUserToChat = (user: BaseUserInfo, roomId: string) => {
-    setUsersInChat((prev) => {
-      if (prev.some((u) => u.user._id === user._id)) return prev;
-      return [
-        ...prev,
-        { roomId, user, allMembers: [], unreadCount: 0, hasUnread: false },
-      ];
-    });
-  };
-
   const removeUserFromChat = (_id: string) => {
     setUsersInChat((prev) => prev.filter((u) => u.user._id !== _id));
   };
@@ -93,7 +85,8 @@ export const UsersInChatProvider = ({ children }: { children: ReactNode }) => {
         setActiveChat,
         onlineUsers,
         setOnlineUsers,
-        addUserToChat,
+        isLoadingChats: isPending,
+        isChatListError: isError && !chatsList,
         removeUserFromChat,
         clearUsers,
       }}

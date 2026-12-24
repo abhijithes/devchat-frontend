@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUsersInChat } from "../../contexts/chatListContext";
 import UserIcon from "../../components/userIcon/usericon";
-import { getChats, sendMessage, UpdateMessage } from "../../services/chat-service";
+import { getChats, UpdateMessage } from "../../services/chat-service";
 import { LeftMessageSkeleton, RightMessageSkeleton } from "../../components/chats/MessageSkeletons";
 import { useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
 import { useSocket } from "../../contexts/SocketBaseContext";
+import type { Message } from "../../constant/messages.ts";
 import { MessageSounds } from "../../constant/audio-files.ts";
 import TypingIndicator from "../../components/chat-window/TypingIndicator.tsx";
 import { DropUpMenu } from "../../components/chat-window/drop-up.tsx";
@@ -23,6 +24,7 @@ import VoiceRecorder from "../../components/chat-window/VoiceRecorder.tsx";
 import { useCall } from "../../contexts/CallContext";
 import { ChatLogMessage } from "../../components/call/ChatLogMessage";
 import { getCallLogsByRoom } from "../../services/chat-service";
+import { putMessage, useSendMessage } from "../../components/chat-window/useSendMessage";
 
 const ChatWindow = () => {
     const navigate = useNavigate();
@@ -63,7 +65,17 @@ const ChatWindow = () => {
         enabled: !!activeChat?.roomId,
     });
 
-    const { data: callLogsData, error: callLogsError } = useInfiniteQuery({
+    const { outbox, send, retry, discard } = useSendMessage(activeChat?.roomId, () => {
+        sendSoundRef.current.play().catch((err) => console.error(err));
+    });
+
+    const {
+        data: callLogsData,
+        error: callLogsError,
+        hasNextPage: hasOlderCalls,
+        isFetching: isFetchingCalls,
+        fetchNextPage: fetchOlderCalls,
+    } = useInfiniteQuery({
         queryKey: ["callLogs", activeChat?.roomId],
         queryFn: async ({ pageParam }) => {
             const roomId = activeChat?.roomId;
@@ -72,7 +84,9 @@ const ChatWindow = () => {
             return response?.data || { callLogs: [], nextCursor: null, hasMore: false };
         },
         initialPageParam: null,
-        getNextPageParam: (LastPage) => (LastPage.hasMore ? LastPage.nextCursor : undefined),
+        // The server before December 2026 sends a cursor without "_", which leads to the same calls again.
+        getNextPageParam: (LastPage) =>
+            LastPage.hasMore && LastPage.nextCursor?.includes("_") ? LastPage.nextCursor : undefined,
         enabled: !!activeChat?.roomId,
     });
 
@@ -108,6 +122,16 @@ const ChatWindow = () => {
         [data],
     );
 
+    // Calls are loaded as far back as the messages are, and shown no further back than that.
+    const shownSince = hasNextPage && messages.length > 0 ? new Date(messages[0].createdAt).getTime() : 0;
+    const shownCalls = useMemo(
+        () => callLogs.filter((call) => new Date(call.endedAt).getTime() >= shownSince),
+        [callLogs, shownSince],
+    );
+    useEffect(() => {
+        if (hasOlderCalls && !isFetchingCalls && shownCalls.length === callLogs.length) fetchOlderCalls();
+    }, [hasOlderCalls, isFetchingCalls, shownCalls, callLogs, fetchOlderCalls]);
+
     // Infinite scroll handler
     const handleScroll = async () => {
         const el = containerRef.current;
@@ -123,65 +147,6 @@ const ChatWindow = () => {
             });
         }
     };
-    const sendMessageMutation = useMutation<
-        any,
-        any,
-        {
-            roomId: string;
-            files: any[];
-            text: string;
-            messageType: "text" | "code" | "voice";
-        }
-    >({
-        mutationFn: async (data) => {
-            return sendMessage(data);
-        },
-
-        onMutate: async (newMessage) => {
-            try {
-                if (!newMessage?.roomId) return;
-
-                const previousData = queryClient.getQueryData(["messages", newMessage.roomId]);
-
-                queryClient.setQueryData(["messages", newMessage.roomId], (oldData: any) => {
-                    const optimisticMessage = {
-                        ...newMessage,
-                        _id: `optimistic-${Date.now()}`,
-                        senderId: user?.id ? { ...user, _id: user.id } : null,
-                        createdAt: new Date().toISOString(),
-                    };
-
-                    if (!oldData || !Array.isArray(oldData.pages)) {
-                        return {
-                            pages: [
-                                {
-                                    messages: [optimisticMessage],
-                                    nextCursor: null,
-                                    hasMore: true,
-                                },
-                            ],
-                            pageParams: [null],
-                        };
-                    }
-
-                    const pages = [...oldData.pages];
-                    const firstPage = pages[0];
-
-                    pages[0] = {
-                        ...firstPage,
-                        messages: [...(firstPage?.messages ?? []), optimisticMessage],
-                    };
-
-                    return { ...oldData, pages };
-                });
-
-                return { previousData };
-            } catch (err) {
-                console.error("onMutate failed:", err);
-            }
-        },
-    });
-
     const updateMutation = useMutation<any, any, { id: string; text: string; roomId: string }>({
         mutationFn: UpdateMessage,
 
@@ -212,6 +177,12 @@ const ChatWindow = () => {
             if (context?.previousData) {
                 queryClient.setQueryData(["messages", variables.roomId], context.previousData);
             }
+            showSnackBar("The message couldn't be changed. Please try again.", "error", 3000);
+        },
+
+        onSuccess: (_data, variables) => {
+            // The new server ignores this and tells the others itself. Remove it once that one is live.
+            socket.emit("edit_message", variables);
         },
 
         onSettled: () => {
@@ -252,34 +223,10 @@ const ChatWindow = () => {
                 text,
                 roomId: activeChat?.roomId,
             });
-            socket.emit("edit_message", {
-                id: editMessage._id,
-                text,
-                roomId: activeChat?.roomId,
-                senderId: user,
-            });
         } else {
-            console.log("before mutate");
-
-            sendMessageMutation.mutate({
-                roomId: activeChat?.roomId,
-                files: Files,
-                text,
-                messageType,
-            });
-            console.log("after mutate");
+            send({ roomId: activeChat?.roomId, files: Files, text, messageType });
             setFilePreviews([]);
             setFiles([]);
-            sendSoundRef.current.play().catch((err) => console.error(err));
-            socket.emit("send_message", {
-                text,
-                files: Files,
-                roomId: activeChat?.roomId,
-                _id: Math.random().toString(),
-                messageType,
-                senderId: user,
-                createdAt: new Date().toISOString(),
-            });
         }
 
         textareaRef.current.value = "";
@@ -298,112 +245,68 @@ const ChatWindow = () => {
     useEffect(() => {
         if (!socket || !activeChat?.roomId) return;
 
-        async function markAsReadSetUp() {
-            const markAsReadReponse = markAsRead(activeChat.roomId);
-            console.log((await markAsReadReponse).data);
-        }
+        const { roomId } = activeChat;
+        const markRead = () => {
+            markAsRead(roomId).catch((err) => console.error("Could not mark the messages as read:", err));
+        };
+        markRead();
 
-        markAsReadSetUp();
-
-        // When someone sends new message
-        socket.on("receive_message", (message) => {
-            if (message.senderId?._id === user.id) return;
-
-            queryClient.setQueryData(["messages", message.roomId], (oldData: any) => {
-                if (!oldData || !Array.isArray(oldData.pages)) return oldData;
-
-                // Deduplicate: skip if message already exists in cache
-                const allMessages = oldData.pages.flatMap((p) => p.messages ?? []);
-                if (allMessages.some((msg) => msg._id === message._id)) return oldData;
-
-                const pages = [...oldData.pages];
-                const firstPage = pages[0];
-
-                pages[0] = {
-                    ...firstPage,
-                    messages: [...(firstPage?.messages ?? []), message],
-                };
-
-                return { ...oldData, pages };
-            });
-            receiveSoundRef.current.play().catch((err) => console.error(err));
-            markAsReadSetUp();
-        });
-
-        // When someone edits a message
-        socket.on("message_updated", (updated) => {
-            queryClient.setQueryData(["messages", updated.roomId], (oldData: any) => {
-                if (!oldData || !Array.isArray(oldData.pages)) return oldData;
-
-                const pages = oldData.pages.map((page) => ({
-                    ...page,
-                    messages: page.messages.map((msg) =>
-                        msg._id === updated.id ? { ...msg, text: updated.text, isEdited: true } : msg,
-                    ),
-                }));
-
-                return { ...oldData, pages };
-            });
-        });
-
-        // When someone Delete a message
-        socket.on("message_deleted", (deleted) => {
-            queryClient.setQueryData(["messages", deleted.roomId], (oldData: any) => {
-                if (!oldData || !Array.isArray(oldData.pages)) return oldData;
-
-                const pages = oldData.pages.map((page) => ({
-                    ...page,
-                    messages: page.messages.filter((msg) => msg._id !== deleted._id),
-                }));
-
-                return { ...oldData, pages };
-            });
-        });
-
-        // When someone reads messages
-        socket.on("messages_read", (data) => {
-            const { userId, roomId } = data;
-
+        const changeMessages = (roomId: string, change: (messages: any[]) => any[]) =>
             queryClient.setQueryData(["messages", roomId], (oldData: any) => {
-                if (!oldData || !Array.isArray(oldData.pages)) {
-                    return oldData;
-                }
-
-                const pages = oldData.pages.map((page) => ({
-                    ...page,
-                    messages: page.messages.map((msg) => ({
-                        ...msg,
-                        readby: msg.readby?.includes(userId) ? msg.readby : [...(msg.readby || []), userId],
-                    })),
-                }));
-
-                return { ...oldData, pages };
+                if (!oldData || !Array.isArray(oldData.pages)) return oldData;
+                return {
+                    ...oldData,
+                    pages: oldData.pages.map((page) => ({ ...page, messages: change(page.messages) })),
+                };
             });
-        });
 
-        socket.on("typing", ({ user }) => {
-            setTyping((prev) => {
-                if (prev.find((u) => u.id === user.id)) return prev;
-                return [...prev, user];
-            });
-        });
+        // A new message, also one of your own from another tab or device
+        const onMessage = (message) => {
+            putMessage(queryClient, message);
+            if (message.senderId?._id === user.id) return;
+            receiveSoundRef.current.play().catch((err) => console.error(err));
+            markRead();
+        };
 
-        socket.on("stop_typing", ({ user }) => {
-            setTyping((prev) => prev.filter((prev) => prev.id !== user));
-        });
+        const onUpdated = ({ id, text, roomId }) =>
+            changeMessages(roomId, (messages) =>
+                messages.map((msg) => (msg._id === id ? { ...msg, text, isEdited: true } : msg)),
+            );
 
+        const onDeleted = ({ _id, roomId }) =>
+            changeMessages(roomId, (messages) => messages.filter((msg) => msg._id !== _id));
+
+        const onRead = ({ userId, roomId }) =>
+            changeMessages(roomId, (messages) =>
+                messages.map((msg) =>
+                    msg.readby?.includes(userId) ? msg : { ...msg, readby: [...(msg.readby ?? []), userId] },
+                ),
+            );
+
+        const onTyping = ({ user }) =>
+            setTyping((prev) => (prev.some((other) => other.id === user.id) ? prev : [...prev, user]));
+        const onStopTyping = ({ user }) => setTyping((prev) => prev.filter((other) => other.id !== user));
+
+        const listeners = {
+            connect: markRead,
+            receive_message: onMessage,
+            message_updated: onUpdated,
+            message_deleted: onDeleted,
+            messages_read: onRead,
+            typing: onTyping,
+            stop_typing: onStopTyping,
+        };
+        for (const [event, listener] of Object.entries(listeners)) socket.on(event, listener);
         return () => {
-            socket.off("receive_message");
-            socket.off("message_updated");
-            socket.off("message_deleted");
-            socket.off("typing");
-            socket.off("stop_typing");
+            for (const [event, listener] of Object.entries(listeners)) socket.off(event, listener);
         };
     }, [socket, activeChat?.roomId]);
 
     // Reset initial load flag when switching chats
     useEffect(() => {
         isInitialLoad.current = true;
+        setTyping([]);
+        setEditMessage(null);
     }, [activeChat?.roomId]);
 
     // Auto-scroll to bottom on initial load and when new messages arrive (only if near bottom)
@@ -422,7 +325,7 @@ const ChatWindow = () => {
         if (isNearBottom) {
             bottomRef.current?.scrollIntoView({ behavior: "smooth" });
         }
-    }, [messages, callLogs, typing]);
+    }, [messages, callLogs, outbox, typing]);
 
     const autoResize = () => {
         const el = textareaRef.current;
@@ -440,6 +343,12 @@ const ChatWindow = () => {
             }));
 
             setFiles((prev) => [...prev, ...normalized]);
+        },
+        onError: (_err, files) => {
+            // Without this, the message would go out without the files.
+            setFilePreviews((prev) => prev.filter((file) => !files.includes(file)));
+            setHasInput(!!textareaRef.current?.value.trim() || Files.length > 0);
+            showSnackBar("The files couldn't be uploaded. Please try again.", "error", 3000);
         },
     });
 
@@ -476,28 +385,12 @@ const ChatWindow = () => {
 
             const audioFile = data.files.map((f) => ({
                 ...f,
-                type: "audio",
+                type: "audio" as const,
                 duration,
                 waveform,
             }));
 
-            const msgData = {
-                roomId: activeChat?.roomId,
-                files: audioFile,
-                text: "",
-                messageType: "voice" as const,
-            };
-
-            console.log("[Voice] Sending message with waveform:", waveform.length, "bars");
-
-            sendMessageMutation.mutate(msgData);
-            sendSoundRef.current.play().catch((err) => console.error(err));
-            socket.emit("send_message", {
-                ...msgData,
-                _id: Math.random().toString(),
-                senderId: user,
-                createdAt: new Date().toISOString(),
-            });
+            send({ roomId: activeChat?.roomId, files: audioFile, text: "", messageType: "voice" });
         } catch (err) {
             console.error("[Voice] Upload or send failed:", err);
             showSnackBar("Failed to send voice message.", "error", 3000);
@@ -635,14 +528,17 @@ const ChatWindow = () => {
                     </div>
                 )}
 
-                {!isLoading && messages.length === 0 && callLogs.length === 0 ? (
+                {!isLoading && messages.length + shownCalls.length + outbox.length === 0 ? (
                     <div className="w-full h-full centered text-gray-500">No messages yet. Start the conversation!</div>
                 ) : (
                     <ChatTimeline
                         messages={messages}
-                        callLogs={callLogs}
+                        outbox={outbox}
+                        callLogs={shownCalls}
                         user={user}
                         onEditMessage={handleStartEditMessage}
+                        onRetry={retry}
+                        onDiscard={discard}
                         onRedial={handleRedial}
                     />
                 )}
@@ -651,6 +547,11 @@ const ChatWindow = () => {
             </div>
 
             {/* Input Box */}
+            {!activeChat ? null : activeChat.type !== "group" && activeChat.user.removed ? (
+                <p className="w-[98%] bg-white border border-zinc-300 rounded-2xl p-5 text-center text-sm text-zinc-500 absolute bottom-5 z-20">
+                    This person has removed their account. You can still read your messages.
+                </p>
+            ) : (
             <div className="w-[98%] h-max bg-white/90 backdrop-blur-2xl shadow-xl border border-zinc-300 rounded-2xl flex flex-col items-end p-5 absolute bottom-5 z-20">
                 {!isRecording && (
                     <FilePreview
@@ -705,6 +606,7 @@ const ChatWindow = () => {
                     )}
                 </div>
             </div>
+            )}
         </section>
     );
 };
@@ -712,15 +614,21 @@ const ChatWindow = () => {
 // Merges chat messages and call logs in chronological order (oldest -> newest)
 const ChatTimeline = ({
     messages,
+    outbox,
     callLogs,
     user,
     onEditMessage,
+    onRetry,
+    onDiscard,
     onRedial,
 }: {
     messages: any[];
+    outbox: Message[];
     callLogs: any[];
     user: any;
     onEditMessage: (msg: any) => void;
+    onRetry: (msg: Message) => void;
+    onDiscard: (msg: Message) => void;
     onRedial: (call: any) => void;
 }) => {
     const combined = useMemo(() => {
@@ -743,8 +651,8 @@ const ChatTimeline = ({
 
         for (const call of callLogs) {
             const createdAt = new Date(call.endedAt || call.createdAt || call.startedAt || 0).getTime();
-            const key = call._id || call.callId ? `call-${call._id || call.callId}` : `call-${createdAt}`;
-            // avoid duplicates if same call log somehow appears twice
+            // Until December 2026, both sides saved the same call, each with its own _id.
+            const key = `call-${call.callId}`;
             if (!items.some((i) => i.key === key)) {
                 items.push({
                     type: "call",
@@ -756,8 +664,13 @@ const ChatTimeline = ({
         }
 
         items.sort((a, b) => a.createdAt - b.createdAt);
+
+        // Always last: their time comes from this computer, whose clock may be off.
+        for (const msg of outbox) {
+            items.push({ type: "message", key: `msg-${msg._id}`, createdAt: Number(new Date(msg.createdAt)), data: msg });
+        }
         return items;
-    }, [messages, callLogs]);
+    }, [messages, callLogs, outbox]);
 
     return (
         <>
@@ -767,8 +680,7 @@ const ChatTimeline = ({
                     const myId = user?.id || user?._id;
                     const callerId =
                         typeof call.callerId === "string" ? call.callerId : call.callerId?._id;
-                    const align = callerId && myId && callerId === myId ? "right" : "left";
-                    return <ChatLogMessage key={item.key} call={call} onRedial={onRedial} align={align} />;
+                    return <ChatLogMessage key={item.key} call={call} onRedial={onRedial} isOutgoing={callerId === myId} />;
                 }
 
                 const msg = item.data;
@@ -784,6 +696,8 @@ const ChatTimeline = ({
                             message={msg}
                             align={msg?.senderId?._id === user.id ? "right" : "left"}
                             onEditMessage={onEditMessage}
+                            onRetry={onRetry}
+                            onDiscard={onDiscard}
                             showAvatar={showAvatar}
                         />
                     </div>

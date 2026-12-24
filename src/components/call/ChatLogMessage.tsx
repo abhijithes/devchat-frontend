@@ -4,7 +4,8 @@ import type { CallRecord } from "../../constant/messages";
 interface ChatLogMessageProps {
   call: CallRecord;
   onRedial?: (call: CallRecord) => void;
-  align?: "left" | "right";
+  /** Worked out from the caller. The saved direction is only right for the side that saved the call. */
+  isOutgoing: boolean;
 }
 
 const formatDuration = (startedAt: string | Date, endedAt: string | Date, durationSec?: number) => {
@@ -36,19 +37,19 @@ const statusLabel = (status: CallRecord["status"]) => {
   }
 };
 
-export const ChatLogMessage = ({ call, onRedial, align = "left" }: ChatLogMessageProps) => {
+export const ChatLogMessage = ({ call, onRedial, isOutgoing }: ChatLogMessageProps) => {
   const caller = typeof call.callerId === "string" ? null : call.callerId;
   const peer = typeof call.peerId === "string" ? null : call.peerId;
 
   // Show the other participant when possible
-  const displayUser = call.direction === "outgoing" ? peer ?? caller : caller ?? peer;
+  const displayUser = isOutgoing ? peer ?? caller : caller ?? peer;
   const name = displayUser?.firstName
     ? `${displayUser.firstName}${displayUser.lastName ? ` ${displayUser.lastName}` : ""}`
-    : call.direction === "outgoing"
+    : isOutgoing
       ? "Outgoing call"
       : "Incoming call";
 
-  const directionText = call.direction === "outgoing" ? "Outgoing" : "Incoming";
+  const directionText = isOutgoing ? "Outgoing" : "Incoming";
   const kindText = call.kind === "video" ? "Video call" : "Voice call";
   const duration = formatDuration(call.startedAt, call.endedAt, call.durationSec);
   const isMissedLike =
@@ -58,7 +59,7 @@ export const ChatLogMessage = ({ call, onRedial, align = "left" }: ChatLogMessag
     call.status === "ended-while-connecting" ||
     call.status === "error";
 
-  const justifyClass = align === "right" ? "justify-end" : "justify-start";
+  const justifyClass = isOutgoing ? "justify-end" : "justify-start";
 
   return (
     <div className={`w-full flex ${justifyClass} my-2`}>

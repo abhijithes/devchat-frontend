@@ -21,6 +21,8 @@ interface MessageBoxProbs {
     message: Message;
     align: "right" | "left";
     onEditMessage?: (msg: Message) => void;
+    onRetry?: (msg: Message) => void;
+    onDiscard?: (msg: Message) => void;
     showAvatar?: boolean;
 }
 
@@ -29,7 +31,14 @@ const DeleteMessage = async (id) => {
     return data;
 };
 
-const MessageBox: React.FC<MessageBoxProbs> = ({ message, align = "right", onEditMessage, showAvatar = true }) => {
+const MessageBox: React.FC<MessageBoxProbs> = ({
+    message,
+    align = "right",
+    onEditMessage,
+    onRetry,
+    onDiscard,
+    showAvatar = true,
+}) => {
     const { showSnackBar } = useSnackBar();
     const [deleteId, setDeleteId] = useState(null);
     const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
@@ -84,19 +93,20 @@ const MessageBox: React.FC<MessageBoxProbs> = ({ message, align = "right", onEdi
             showSnackBar("Delete failed!", "error", 2000);
         },
 
-        onSuccess: () => {
+        onSuccess: (_data, { messageId, roomId }) => {
+            // The new server ignores this and tells the others itself. Remove it once that one is live.
+            socket.emit("delete_message", { _id: messageId, roomId });
             showSnackBar("Message deleted!", "info", 2000);
         },
     });
 
     const HandleDelete = () => {
         deleteMessageMutation.mutate({ messageId: message._id, roomId: message.roomId });
-        console.log(message, " from here");
-        socket.emit("delete_message", message);
         closeDeleteModel();
     };
 
     function getMessageStatus() {
+        if (message.state) return message.state === "failed" ? "not sent" : "sending";
         if (message.readby?.length > 0) return "seen";
         else return "delivered";
     }
@@ -117,7 +127,7 @@ const MessageBox: React.FC<MessageBoxProbs> = ({ message, align = "right", onEdi
                         copyMessage={() => handleCopy(message?.text)}
                         openDeletemodel={openDeleteModel}
                         onEdit={() => onEditMessage(message)}
-                        showOperations={align === "right"}
+                        showOperations={align === "right" && !message.state}
                     />
                 </div>
                 <div
@@ -135,12 +145,12 @@ const MessageBox: React.FC<MessageBoxProbs> = ({ message, align = "right", onEdi
                             {align == "right" && (
                                 <>
                                     <span
-                                        className={`opacity-0 md:opacity-100 ${getMessageStatus() == "seen" ? "text-green-500" : "text-gray-500"}`}
+                                        className={`${message.state ? "" : "opacity-0 md:opacity-100"} ${getMessageStatus() == "seen" ? "text-green-500" : "text-gray-500"}`}
                                     >
                                         {getMessageStatus()}
                                     </span>
                                     <span className="text-sm">
-                                        {getMessageStatus() === "seen" ? (
+                                        {message.state ? null : getMessageStatus() === "seen" ? (
                                             <DoneAll fontSize="inherit" className="text-green-500" />
                                         ) : (
                                             <Done fontSize="inherit" className="text-gray-400" />
@@ -158,6 +168,17 @@ const MessageBox: React.FC<MessageBoxProbs> = ({ message, align = "right", onEdi
                         </span>
                     </div>
                 </div>
+                {message.state === "failed" && (
+                    <div role="alert" className="mt-1 text-xs text-right text-red-600">
+                        {message.failure ?? "This message wasn't sent."}
+                        <button type="button" onClick={() => onRetry(message)} className="ml-3 font-semibold underline">
+                            Try again
+                        </button>
+                        <button type="button" onClick={() => onDiscard(message)} className="ml-3 font-semibold underline">
+                            Remove
+                        </button>
+                    </div>
+                )}
                 <div
                     className={`w-max h-max bg-white mt-2 px-2 md:px-5 py-0 md:py-2 rounded-2xl flex items-center space-x-2 ${message.messageType === "code" ? "block" : "hidden"}`}
                 >
