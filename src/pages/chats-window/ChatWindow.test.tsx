@@ -7,6 +7,13 @@ import { me, renderApp, signIn } from "../../test/helpers";
 import { API, server } from "../../test/server";
 import { fakeSocket } from "../../test/socket";
 
+// Loaded after signing in, because the chat requests read the token when their module loads.
+signIn();
+const { UsersInChatProvider, useUsersInChat } = await import("../../contexts/chatListContext");
+const { SocketBaseProvider } = await import("../../contexts/SocketBaseContext");
+const { CallProvider } = await import("../../contexts/CallContext");
+const { default: ChatWindow } = await import("./ChatWindow");
+
 const ben = { _id: "u-ben", firstName: "Ben", lastName: "Roy", email: "ben@example.com" };
 const chat = { roomId: "room-1", type: "private", user: ben, allMembers: [ben], unreadCount: 0, hasUnread: false };
 const message = (_id: string, text: string, senderId: object = ben) => ({
@@ -23,18 +30,13 @@ const message = (_id: string, text: string, senderId: object = ben) => ({
 // Each message also holds a closed AI dialog with the same text, so look only at the bubbles.
 const bubble = { selector: ".message *" };
 
-const openChat = async () => {
-    // Loaded after signing in, because the chat requests read the token when their module loads.
-    const { UsersInChatProvider, useUsersInChat } = await import("../../contexts/chatListContext");
-    const { SocketBaseProvider } = await import("../../contexts/SocketBaseContext");
-    const { CallProvider } = await import("../../contexts/CallContext");
-    const { default: ChatWindow } = await import("./ChatWindow");
+const OpenChat = () => {
+    const { setActiveChat } = useUsersInChat();
+    useEffect(() => setActiveChat?.(chat), [setActiveChat]);
+    return <ChatWindow />;
+};
 
-    const OpenChat = () => {
-        const { setActiveChat } = useUsersInChat();
-        useEffect(() => setActiveChat?.(chat), [setActiveChat]);
-        return <ChatWindow />;
-    };
+const openChat = async () => {
     renderApp(
         <UsersInChatProvider>
             <SocketBaseProvider>
