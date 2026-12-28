@@ -43,6 +43,16 @@ describe("addresses", () => {
         await waitFor(() => expect(changes).toEqual([{ title: "Pay rent", description: "", priority: "high", dueDate: null }]));
     });
 
+    it("open the password reset without a login, from the login page", async () => {
+        localStorage.clear();
+        renderApp(<App />, "/login");
+        await userEvent.type(await screen.findByPlaceholderText("Email"), "asha@example.com");
+        await userEvent.click(screen.getByRole("link", { name: "Forgot password?" }));
+        const email = (await screen.findByLabelText("Email")) as HTMLInputElement;
+        expect(screen.getByText("Reset password")).toBeTruthy();
+        expect(email.value).toBe("asha@example.com");
+    });
+
     it("that don't exist say so", async () => {
         renderApp(<App />, "/nowhere");
         await screen.findByText("This page doesn't exist");

@@ -17,6 +17,7 @@ const TaskLayout = lazy(() => import("./layouts/TaskLayout"));
 const ChatLayout = lazy(() => import("./layouts/ChatLayout"));
 const Start = lazy(() => import("./pages/Start"));
 const Login = lazy(() => import("./pages/Login"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const NoProjectSelected = lazy(() => import("./pages/NoProjects"));
 const Viewproject = lazy(() => import("./pages/viewProject/viewproject"));
 const ViewTickets = lazy(() => import("./pages/ViewTaskTable/ViewTaskTable"));
@@ -42,6 +43,7 @@ const App: React.FC = () => {
                     <Route path="/" element={<Start />} />
                     <Route element={<AppLayout />}>
                       <Route path="/login" element={<Login />} />
+                      <Route path="/forgot-password" element={<ForgotPassword />} />
                       {/* Task Layout :- All routes under Task Manager */}
                       <Route element={<TaskLayout />}>
                         <Route

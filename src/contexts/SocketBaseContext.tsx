@@ -30,6 +30,9 @@ const socket: Socket = io(socket_url, {
   autoConnect: false,
 });
 
+// Long enough for the new token to arrive after a password change
+const RECONNECT_MS = 2000;
+
 /** The sound chosen in the settings, or nothing for "Silent". */
 const chosenSound = () => {
   const saved = localStorage.getItem("DEV_CHATS_NOTI_SOUND");
@@ -93,17 +96,33 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
       if (data.message.includes("message")) reloadChatList();
     };
 
+    // The server closes the connection when this account's password changed or the account was
+    // removed. The tab where it changed, and the others beside it, have a new session by then.
+    let retry: ReturnType<typeof setTimeout>;
+    const onDisconnect = (reason: string) => {
+      if (reason !== "io server disconnect") return;
+      retry = setTimeout(() => getToken() && socket.connect(), RECONNECT_MS);
+    };
+
+    // Everywhere else the session is over. The next request finds that out and opens the login page.
+    const onRefused = (error: { data?: { code?: string } }) => {
+      if (error.data?.code) queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    };
+
     socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    socket.on("connect_error", onRefused);
     socket.on("online_users", setOnlineUsers);
     socket.on("get_notification", onNotification);
 
-    const token = getToken();
-    if (token) {
-      socket.auth = { token };
-      socket.connect();
-    }
+    // Read for every new connection, because the token can change while the app is open.
+    socket.auth = (send) => send({ token: getToken() });
+    if (getToken()) socket.connect();
 
     return () => {
+      clearTimeout(retry);
+      socket.off("disconnect", onDisconnect);
+      socket.off("connect_error", onRefused);
       socket.off("connect", onConnect);
       socket.off("online_users", setOnlineUsers);
       socket.off("get_notification", onNotification);

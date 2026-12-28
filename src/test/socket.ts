@@ -6,9 +6,15 @@ const handlers = new Map<string, Set<Handler>>();
 
 /** Stands in for the Socket.IO connection. `sent` holds what the app emitted. */
 export const fakeSocket = {
-    auth: {} as Record<string, unknown>,
+    /** Set by the app. Socket.IO calls it for every new connection. */
+    auth: ((send) => send({})) as (send: (data: { token?: string | null }) => void) => void,
+    /** The token of each connection the app asked for. */
+    connections: [] as (string | null | undefined)[],
     sent: [] as { event: string; data: unknown }[],
-    connect: () => fakeSocket,
+    connect: () => {
+        fakeSocket.auth(({ token }) => fakeSocket.connections.push(token));
+        return fakeSocket;
+    },
     disconnect: () => fakeSocket,
     emit: (event: string, data?: unknown) => {
         fakeSocket.sent.push({ event, data });
@@ -28,5 +34,6 @@ export const fakeSocket = {
     reset: () => {
         handlers.clear();
         fakeSocket.sent = [];
+        fakeSocket.connections = [];
     },
 };

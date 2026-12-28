@@ -17,6 +17,7 @@ LoaderProvider                 full-screen loader: useLoader()
 | --- | --- | --- |
 | `/` | `Start` | |
 | `/login` | `Login` (sign-up too) | `AppLayout` |
+| `/forgot-password` | `ForgotPassword` | `AppLayout` |
 | `/select-project` | `NoProjects` | `TaskLayout` |
 | `/project/:id` | `viewproject` | `TaskLayout` |
 | `/project/:projectId/viewtickets` | `ViewTaskTable`, which shows `TaskTable` | `TaskLayout` |
@@ -26,13 +27,15 @@ LoaderProvider                 full-screen loader: useLoader()
 | `/chat`, `/chat/:id` | `SelectChat`, `ChatWindow` | `ChatLayout` |
 | anything else | `NotFound` | `AppLayout` |
 
-`AppLayout` is around everything except `/`. It opens the login page when there is no session and shows the navigation bar. When a page fails, its `ErrorBoundary` shows a message in its place until the address changes. A second one in `main.tsx` is around the whole app.
+`AppLayout` is around everything except `/`. It opens the login page when there is no session, except on its `OPEN_PAGES`, and shows the navigation bar. When a page fails, its `ErrorBoundary` shows a message in its place until the address changes. A second one in `main.tsx` is around the whole app.
 
 Every page is a file of its own, loaded when it is opened for the first time. The panel with the personal tasks and the list of emojis are too. When a new version has replaced those files, `main.tsx` loads the app again, once.
 
 ## Session
 
 After login, the browser keeps two things in `localStorage`: `token`, and `DEV_CHATX_USER_URD` with the user's `id`, name, email and picture. Use `src/utils/token.ts` to read and save them. Login and logout load the page again, so every part starts with the right account.
+
+A new password ends every session of the account. The server answers with a new one for this browser, so pass that answer to `saveSession`. Requests and the live connection read the token each time they need it. Other devices get the login page.
 
 Other keys: `DEV_CHATX_THEME`, `DEV_CHATS_NOTI_SOUND` (notification sound) and `chatSidebarExpanded`.
 
@@ -96,6 +99,8 @@ Personal tasks keep their data in `usePersonalTaskList` instead.
 ## Live connection
 
 `SocketBaseContext.tsx` opens one connection with the token and joins the room of the open chat. `useChatMessages` listens for messages and writes them into the `["messages", roomId]` cache. The server announces a message once it is saved, so sending always goes through `useSendMessage` in `src/components/chat-window/`. It shows the message at once, puts the saved one in its place, and keeps a failed one with **Try again** and **Remove**. Your own messages arrive live too, for your other tabs, so `putMessage` in `messageCache.ts` skips what is already there.
+
+When the server itself closes the connection, the session has ended or was replaced: the app connects once more with the saved token, and if that is refused, the login page opens.
 
 After a lost connection, the app joins the open chat again and loads messages, chats and notifications once more.
 

@@ -2,8 +2,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useEffect } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
-import { me, renderApp, signIn } from "../../test/helpers";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { me, renderApp, signIn, stubLocation } from "../../test/helpers";
 import { API, server } from "../../test/server";
 import { fakeSocket } from "../../test/socket";
 import type { ChatsListType } from "../../types/chat";
@@ -66,9 +66,33 @@ describe("an open chat", () => {
 
     it("joins the live room and loads the messages as the signed-in user", async () => {
         await openChat();
-        expect(fakeSocket.auth).toEqual({ token: "token-of-asha" });
+        expect(fakeSocket.connections).toEqual(["token-of-asha"]);
         expect(fakeSocket.sent).toContainEqual({ event: "join_room", data: "room-1" });
         expect(requests[0].authorization).toBe("Bearer token-of-asha");
+    });
+
+    it("connects again with the new token after the password was changed, here or in another tab", async () => {
+        await openChat();
+        vi.useFakeTimers();
+        fakeSocket.receive("disconnect", "transport close");
+        fakeSocket.receive("disconnect", "io server disconnect");
+        signIn("new-token-of-asha");
+        vi.advanceTimersByTime(3000);
+        vi.useRealTimers();
+        expect(fakeSocket.connections).toEqual(["token-of-asha", "new-token-of-asha"]);
+    });
+
+    it("opens the login page when the live connection says that the session is over", async () => {
+        const location = stubLocation("/chat/room-1");
+        await openChat();
+        server.use(
+            http.get(`${API}/notifications/`, () =>
+                HttpResponse.json({ code: "TOKEN_INVALID", redirectTo: "/login" }, { status: 401 })
+            )
+        );
+        fakeSocket.receive("connect_error", new Error("no internet"));
+        fakeSocket.receive("connect_error", Object.assign(new Error("ended"), { data: { code: "TOKEN_INVALID" } }));
+        await waitFor(() => expect(location.replace).toHaveBeenCalledWith("http://localhost:3000/login"));
     });
 
     it("saves a message on the server and shows it", async () => {

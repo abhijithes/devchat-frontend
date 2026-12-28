@@ -69,6 +69,47 @@ describe("the settings", () => {
         expect(box.checked).toBe(false);
     });
 
+    it("change the password, and go on with the new session", async () => {
+        const tries: unknown[] = [];
+        server.use(
+            http.patch(`${API}/users/${me.id}/password`, async ({ request }) => {
+                const body = (await request.json()) as { password: string };
+                tries.push(body);
+                return body.password === "right"
+                    ? HttpResponse.json({ token: "new-token", publicData: me })
+                    : HttpResponse.json({ message: "Wrong password" }, { status: 403 });
+            })
+        );
+        renderApp(<UserSettingsPage />);
+        await userEvent.click(screen.getByRole("button", { name: "Change Password" }));
+        const field = (name: string | RegExp) => screen.getByLabelText(name);
+        const save = screen.getByRole("button", { name: "Change password" }) as HTMLButtonElement;
+
+        await userEvent.type(field("Current password"), "wrong");
+        await userEvent.type(field(/^New password/), "short");
+        await userEvent.type(field("Repeat new password"), "short");
+        screen.getByText("Please use at least 8 characters.");
+        await userEvent.type(field(/^New password/), "-no-more");
+        await userEvent.type(field("Repeat new password"), "-no-less");
+        screen.getByText("The two passwords don't match.");
+        expect(save.disabled).toBe(true);
+        await userEvent.clear(field("Repeat new password"));
+        await userEvent.type(field("Repeat new password"), "short-no-more");
+        await userEvent.click(save);
+        await screen.findByText("Wrong password");
+        expect(localStorage.getItem("token")).toBe("token-of-asha");
+
+        await userEvent.clear(field("Current password"));
+        await userEvent.type(field("Current password"), "right{Enter}");
+        await screen.findByText(/Your password was changed/);
+        expect(localStorage.getItem("token")).toBe("new-token");
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(tries).toEqual([
+            { password: "wrong", newPassword: "short-no-more" },
+            { password: "right", newPassword: "short-no-more" },
+        ]);
+    });
+
     it("remove the account only after a warning, a tick and the right password", async () => {
         const location = stubLocation("/settings");
         const tries: unknown[] = [];
