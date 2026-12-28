@@ -9,6 +9,9 @@ import ErrorBoundary from "../components/error-boundary/ErrorBoundary";
 import { usePushSetup } from "../utils/usePushSetup";
 import PersonalTasksSideBar from "../components/personal-tasks/PersonalTasksSideBar";
 
+// The pages for people who aren't logged in
+const OPEN_PAGES = ["/login", "/forgot-password"];
+
 const AppLayout = () => {
   const { isLoading } = useLoader();
   const { showSnackBar } = useSnackBar();
@@ -22,7 +25,7 @@ const AppLayout = () => {
     if (!isLogged) showSnackBar("Login to access all features", "error", 3000);
   }, [isLogged, showSnackBar]);
 
-  if (!isLogged && pathname !== "/login") return <Navigate to="/login" replace />;
+  if (!isLogged && !OPEN_PAGES.includes(pathname)) return <Navigate to="/login" replace />;
 
   return (
     <>

@@ -46,3 +46,10 @@ export const verifyOtp = (email: string, otp: string) =>
         { email, otp },
         "Having trouble verifying your OTP. Try later.",
     );
+
+export const requestPasswordReset = (email: string) =>
+    post<unknown>(endpoints.forgotPassword, { email }, "The code couldn't be sent. Please try again later.");
+
+/** Sets the new password and signs in with it. */
+export const resetPassword = (reset: { email: string; code: string; password: string }) =>
+    post<Session>(endpoints.resetPassword, reset, "Your password couldn't be reset. Please try again later.");

@@ -14,6 +14,10 @@ export const endpoints = {
     optSend: `${current_url}/users/otp`,
     otpVerify: `${current_url}/users/verifyotp`,
 
+    forgotPassword: `${current_url}/users/password/forgot`,
+    resetPassword: `${current_url}/users/password/reset`,
+    changePassword: (id: string) => `${current_url}/users/${id}/password`,
+
     getUserById: (id: string) => `${current_url}/users/${id}`,
     getUserWithProjects: (id: string) => `${current_url}/users/${id}?include=projects`,
     fetchPublicProfile: (id: string) => `${current_url}/users/publicprofile/${id}?include=projects`,

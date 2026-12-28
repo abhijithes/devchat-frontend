@@ -85,6 +85,14 @@ export async function subscribeToPush(): Promise<boolean> {
 }
 
 /**
+ * Changing the password removes the account's subscriptions from the server. This browser goes on
+ * getting notifications if it did before.
+ */
+export async function renewPushSubscription(): Promise<void> {
+    if (isPushSupported() && Notification.permission === "granted") await subscribeToPush();
+}
+
+/**
  * Unsubscribe from push notifications. Logging out has removed the token already, so it comes as an argument.
  */
 export async function unsubscribeFromPush(token: string): Promise<boolean> {

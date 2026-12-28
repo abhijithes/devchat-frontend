@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import ChangePasswordDialog from "../../components/change-password/ChangePasswordDialog";
 import RemoveAccountDialog from "../../components/remove-account/RemoveAccountDialog";
 import { useSnackBar } from "../../components/snack-bar/snack-bar-context";
 import { NotificationSounds } from "../../constant/audio-files";
@@ -17,6 +18,7 @@ const UserSettingsPage = () => {
   const [selectedTheme, setSelectedTheme] = useState(getTheme);
   const [selectedSound, setSelectedSound] = useState(1001);
   const [isRemovingAccount, setIsRemovingAccount] = useState(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
   const { showSnackBar } = useSnackBar();
   const queryClient = useQueryClient();
 
@@ -26,7 +28,7 @@ const UserSettingsPage = () => {
   });
   const activeStatus = useMutation({
     mutationFn: saveActiveStatus,
-    onSuccess: (saved) => queryClient.setQueryData(["accountSettings"], saved),
+    onSuccess: (saved) => queryClient.setQueryData(["accountSettings"], { ...settings, ...saved }),
     onError: () => showSnackBar("Your active status couldn't be changed. Please try again.", "error", 3000),
   });
   // While it is being saved, the box already shows the new choice.
@@ -131,6 +133,17 @@ const UserSettingsPage = () => {
           </p>
         </section>
 
+        {/* Password */}
+        <section>
+          <h2 className="text-xl font-medium mb-3">Password</h2>
+          <button
+            onClick={() => setIsChangingPassword(true)}
+            className="text-sm font-medium border border-gray-300 px-5 py-2 rounded-md hover:bg-gray-100 transition"
+          >
+            Change Password
+          </button>
+        </section>
+
         {/* Logout */}
         <section>
           <button
@@ -156,6 +169,12 @@ const UserSettingsPage = () => {
           </button>
         </section>
       </div>
+      {isChangingPassword && (
+        <ChangePasswordDialog
+          usesGoogle={settings?.usesGoogle ?? false}
+          onClose={() => setIsChangingPassword(false)}
+        />
+      )}
       {isRemovingAccount && (
         <RemoveAccountDialog onClose={() => setIsRemovingAccount(false)} />
       )}
