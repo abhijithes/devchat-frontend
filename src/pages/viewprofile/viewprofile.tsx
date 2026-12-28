@@ -1,41 +1,10 @@
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { endpoints } from "../../constant/constant";
+import { getPublicProfile } from "../../services/user-service";
 import avatar from "../../assets/avatar.jpg";
 import ProfileFullView from "../../components/view-profile-picture-component/ProfileFullView";
 import { useEffect, useState } from "react";
 import { useLoader } from "../../contexts/GlobalLoaderContext";
-
-interface UserType {
-    _id: string;
-    firstName: string;
-    lastName: string;
-    email: string;
-    profilePicture?: string;
-    about?: string;
-    createdAt: Date;
-    location?: string;
-    socials?: any[];
-    pinnedProjects: {
-        project: {
-            _id?: string;
-            name?: string;
-            description?: string;
-            updatedAt?: string;
-        };
-        role: string;
-        _id?: string;
-    }[];
-}
-
-// Fetch user profile function
-const fetchUserProfile = async (id: string): Promise<UserType> => {
-    const res = await fetch(endpoints.fetchPublicProfile(id), {
-        headers: { authorization: `Bearer ${localStorage.getItem("token") || ""}` },
-    });
-    if (!res.ok) throw new Error("Failed to fetch user profile");
-    return res.json();
-};
 
 export default function ViewProfile() {
     const { id } = useParams<{ id: string }>();
@@ -46,17 +15,19 @@ export default function ViewProfile() {
         data: user,
         isLoading: isLoadingUser,
         isError: isErrorUser,
-        error: userError,
-    } = useQuery<UserType, Error>({
-        queryKey: ["user", id],
-        queryFn: () => fetchUserProfile(id!),
+    } = useQuery({
+        queryKey: ["publicProfile", id],
+        queryFn: () => getPublicProfile(id!),
         enabled: !!id,
     });
 
     useEffect(() => {
         if (isLoadingUser) showLoader();
         else hideLoader();
-    }, [isLoadingUser]);
+    }, [isLoadingUser, showLoader, hideLoader]);
+
+    // A project that was deleted leaves an empty pin behind on older servers.
+    const pins = user?.pinnedProjects.filter((pin) => pin.project) ?? [];
 
     // Loading state
     if (isLoadingUser) {
@@ -71,7 +42,7 @@ export default function ViewProfile() {
     if (isErrorUser) {
         return (
             <div className="flex justify-center items-center min-h-64">
-                <div className="text-lg text-red-600">Error: {userError?.message || "Failed to load profile"}</div>
+                <div className="text-lg text-red-600">Error: Failed to fetch user profile</div>
             </div>
         );
     }
@@ -84,7 +55,6 @@ export default function ViewProfile() {
             </div>
         );
     }
-   console.log("User socials:", user?.socials);
     return (
         <div className="min-h-screen  w-full  flex flex-col items-center pb-5 px-6  overflow-y-auto">
             {loadProfilePic && <ProfileFullView src={user.profilePicture} onClose={() => setLoadProfilePic(false)} />}
@@ -92,7 +62,9 @@ export default function ViewProfile() {
             <section className="w-full   backdrop-blur-lg rounded-3xl border border-white/40  text-center ">
                 <div className="h-max border-light-bottom px-0 p-5  flex gap-5 flex-col md:flex-row items-center space-y-6 ">
                     {/* Avatar */}
-                    <div
+                    <button
+                        type="button"
+                        aria-label="Show the picture"
                         onClick={() => setLoadProfilePic(true)}
                         className="w-40 h-40  rounded-2xl overflow-hidden  border border-zinc-300 bg-gradient-to-br from-yellow-300 to-pink-300"
                     >
@@ -101,7 +73,7 @@ export default function ViewProfile() {
                             alt={`${user.firstName} ${user.lastName}`}
                             className="w-full h-full object-cover"
                         />
-                    </div>
+                    </button>
 
                     {/* Name + Info */}
                     <div className="text-start">
@@ -127,7 +99,7 @@ export default function ViewProfile() {
                 <div className="mt-10 text-left space-y-6   border-light-bottom pb-5">
                     <h2 className="text-lg font-semibold text-gray-900">About me</h2>
                     <p className="text-gray-700 leading-relaxed  whitespace-pre-line">
-                        {`${user.about}` || `No mentions.`}
+                        {user.about || "No mentions."}
                     </p>
 
                     {/* Social Media */}
@@ -160,7 +132,7 @@ export default function ViewProfile() {
                 <h2 className="text-2xl md:text-3xl font-semibold text-gray-900 mb-3">Active projects</h2>
                 <p className="text-gray-500 mb-10">Projects where I’m active</p>
 
-                {user.pinnedProjects.length === 0 ? (
+                {pins.length === 0 ? (
                     <div className="text-center py-20 bg-white/70 rounded-3xl border border-white/40 ">
                         <p className="text-gray-800 text-lg font-medium">No projects found</p>
                         <p className="text-gray-500 text-sm mt-3">
@@ -169,29 +141,29 @@ export default function ViewProfile() {
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-                        {user.pinnedProjects.map((project) => (
+                        {pins.map((pin) => (
                             <div
-                                key={project._id}
+                                key={pin._id}
                                 className={`bg-gradient-to-br 
                     
                     ${
-                        project.role === "owner"
+                        pin.role === "owner"
                             ? " from-zinc-200 to-blue-50 text-indigo-800"
                             : " from-zinc-100 to-green-50 text-green-800"
                     }
                     rounded-2xl border border-white/50 p-6 cursor-pointer  hover:scale-[1.02] transition-all duration-300`}
                             >
                                 <h3 className="text-lg font-semibold text-gray-800 mb-4 line-clamp-2">
-                                    {project.project.name}
+                                    {pin.project?.name}
                                 </h3>
                                 <span
                                     className={`text-xs font-semibold px-4 py-1.5 rounded bg-gradient-to-r ${
-                                        project.role === "owner"
+                                        pin.role === "owner"
                                             ? " from-blue-50 to-zinc-100 text-indigo-800 "
                                             : " from-green-50 to-zinc-200 text-green-800"
                                     }`}
                                 >
-                                    {project.role === "owner" ? "Owner" : "Assigned"}
+                                    {pin.role === "owner" ? "Owner" : "Assigned"}
                                 </span>
                             </div>
                         ))}

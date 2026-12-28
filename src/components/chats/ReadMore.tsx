@@ -38,7 +38,8 @@ const ReadMore = ({ text, limit = 180 }: { text: string; limit?: number }) => {
                 className="ml-2 cursor-pointer text-blue-600 hover:underline"
             >
                 {expanded ? "Read less" : "Read more"}
-            </button>            </span>
+            </button>
+        </span>
     );
 };
 

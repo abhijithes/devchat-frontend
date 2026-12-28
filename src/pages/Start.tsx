@@ -34,7 +34,7 @@ interface StartProps {
 /* ============================================================
    Component
    ============================================================ */
-export const Start: React.FC<StartProps> = ({ recentProject }) => {
+const Start: React.FC<StartProps> = ({ recentProject }) => {
   const [greeting, setGreeting] = useState("Welcome.");
 
   useEffect(() => {
@@ -257,3 +257,5 @@ export const Start: React.FC<StartProps> = ({ recentProject }) => {
     </section>
   );
 };
+
+export default Start;

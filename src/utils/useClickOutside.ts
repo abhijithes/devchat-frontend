@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-export function useClickOutside(ref: React.RefObject<HTMLElement>, handler: () => void, enabled: boolean = true) {
+export function useClickOutside(ref: React.RefObject<HTMLElement | null>, handler: () => void, enabled: boolean = true) {
     useEffect(() => {
         if (!enabled) return;
 

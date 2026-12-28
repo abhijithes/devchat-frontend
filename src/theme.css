@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@plugin "./dark-palette.ts";
 
 @theme {
   --color-primary: #f9f9f9;
@@ -8,8 +9,15 @@
   --color-text: #000000;
   --color-accent: black;
   --color-button: #000000;
+  /* Dims what is behind a dialog. Stays black in the dark theme. */
+  --color-overlay: #000000;
   --font-family: "poppins", sans-serif;
 }
+body {
+  background-color: var(--color-white);
+  color: var(--color-black);
+}
+
 .apply {
   @apply bg-red-500;
 }
@@ -49,7 +57,7 @@
 
 .input-label {
   font-size: smaller;
-  color: rgb(78, 78, 78);
+  color: var(--color-zinc-600);
 }
 
 .input-field {

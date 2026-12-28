@@ -16,7 +16,7 @@ export const DeleteConfirmation = ({
   isDeleting,
 }: DeleteConfirmationProps) => {
   const modalContent = (
-    <div className="fixed inset-0 flex items-center justify-center bg-black/50 z-[100000]">
+    <div className="fixed inset-0 flex items-center justify-center bg-overlay/50 z-[100000]">
       <div className="bg-white rounded-lg shadow-xl w-96 mx-4">
         {/* Header */}
         <div className="flex items-center justify-between p-6">

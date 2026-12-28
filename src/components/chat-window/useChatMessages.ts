@@ -1,0 +1,117 @@
+import { useEffect, useMemo, useState } from "react";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { MessageSounds } from "../../constant/audio-files";
+import type { Message } from "../../constant/messages";
+import { useCall } from "../../contexts/CallContext";
+import { useSocket } from "../../contexts/SocketBaseContext";
+import { getCallLogsByRoom } from "../../services/call-service";
+import { getMessages, markAsRead } from "../../services/chat-service";
+import type { CallLogPage, MessagePage } from "../../types/chat";
+import { getUserPublicInfo } from "../../utils/token";
+import { changeMessages, messagesKey, putMessage, readBy, withText, without } from "./messageCache";
+
+/** Pages are loaded newest first and shown oldest first. */
+const inOrder = <Page, Item>(pages: Page[] | undefined, itemsOf: (page: Page) => Item[]) =>
+    pages?.slice().reverse().flatMap(itemsOf) ?? [];
+
+/** The messages of a chat, loaded page by page, and kept up to date with what the server announces. */
+const useMessages = (roomId: string | undefined) => {
+    const queryClient = useQueryClient();
+    const { socket } = useSocket();
+    const [receiveSound] = useState(() => new Audio(MessageSounds.received));
+
+    const { data, isLoading, isFetchingNextPage, fetchNextPage, hasNextPage } = useInfiniteQuery({
+        queryKey: messagesKey(roomId),
+        queryFn: ({ pageParam }) => getMessages(roomId!, pageParam),
+        initialPageParam: null as string | null,
+        getNextPageParam: (page: MessagePage) => (page.hasMore ? page.nextCursor : undefined),
+        enabled: !!roomId,
+    });
+
+    const messages = useMemo(() => inOrder(data?.pages, (page) => page.messages), [data]);
+
+    useEffect(() => {
+        if (!roomId) return;
+
+        const markRead = () => {
+            markAsRead(roomId).catch((err) => console.error("Could not mark the messages as read:", err));
+        };
+        markRead();
+
+        // A new message, also one of your own from another tab or device
+        const onMessage = (message: Message) => {
+            putMessage(queryClient, message);
+            if (message.senderId?._id === getUserPublicInfo()?.id) return;
+            receiveSound.play().catch((err) => console.error(err));
+            markRead();
+        };
+        const onUpdated = ({ id, text, roomId }: { id: string; text: string; roomId: string }) =>
+            changeMessages(queryClient, roomId, withText(id, text));
+        const onDeleted = ({ _id, roomId }: { _id: string; roomId: string }) =>
+            changeMessages(queryClient, roomId, without(_id));
+        const onRead = ({ userId, roomId }: { userId: string; roomId: string }) =>
+            changeMessages(queryClient, roomId, readBy(userId));
+
+        socket.on("connect", markRead);
+        socket.on("receive_message", onMessage);
+        socket.on("message_updated", onUpdated);
+        socket.on("message_deleted", onDeleted);
+        socket.on("messages_read", onRead);
+        return () => {
+            socket.off("connect", markRead);
+            socket.off("receive_message", onMessage);
+            socket.off("message_updated", onUpdated);
+            socket.off("message_deleted", onDeleted);
+            socket.off("messages_read", onRead);
+        };
+    }, [socket, roomId, queryClient, receiveSound]);
+
+    return { messages, isLoading, isFetchingOlder: isFetchingNextPage, loadOlder: fetchNextPage, hasOlder: hasNextPage };
+};
+
+/** The calls of a chat, as far back as `since`. */
+const useCallHistory = (roomId: string | undefined, since: number) => {
+    const queryClient = useQueryClient();
+    const { latestCallLog } = useCall();
+
+    const { data, error, hasNextPage, isFetching, fetchNextPage } = useInfiniteQuery({
+        queryKey: ["callLogs", roomId],
+        queryFn: ({ pageParam }) => getCallLogsByRoom(roomId!, pageParam),
+        initialPageParam: null as string | null,
+        // The server before December 2026 sends a cursor without "_", which leads to the same calls again.
+        getNextPageParam: (page: CallLogPage) =>
+            page.hasMore && page.nextCursor?.includes("_") ? page.nextCursor : undefined,
+        enabled: !!roomId,
+    });
+
+    useEffect(() => {
+        if (error) console.error("[CallLogs] Error:", error);
+    }, [error]);
+
+    // A call in this chat just ended
+    useEffect(() => {
+        if (roomId && latestCallLog?.roomId === roomId) {
+            queryClient.invalidateQueries({ queryKey: ["callLogs", roomId] });
+        }
+    }, [latestCallLog, roomId, queryClient]);
+
+    const all = useMemo(() => inOrder(data?.pages, (page) => page.callLogs), [data]);
+    const calls = useMemo(() => all.filter((call) => new Date(call.endedAt).getTime() >= since), [all, since]);
+
+    useEffect(() => {
+        if (hasNextPage && !isFetching && calls.length === all.length) fetchNextPage();
+    }, [hasNextPage, isFetching, calls, all, fetchNextPage]);
+
+    return calls;
+};
+
+/** Everything the open chat shows, apart from the messages on their way: see useSendMessage. */
+export const useChatMessages = (roomId: string | undefined) => {
+    const chat = useMessages(roomId);
+
+    // Calls are loaded as far back as the messages are, and shown no further back than that.
+    const { messages, hasOlder } = chat;
+    const calls = useCallHistory(roomId, hasOlder && messages.length > 0 ? new Date(messages[0].createdAt).getTime() : 0);
+
+    return { ...chat, calls };
+};

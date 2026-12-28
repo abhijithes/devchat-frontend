@@ -1,28 +1,31 @@
+import type { BaseUserInfo } from "./types";
+
+export interface MessageFile {
+    public_id?: string;
+    originalName?: string;
+    url: string;
+    type?: "image" | "document" | "audio";
+    duration?: number;
+    waveform?: number[];
+}
+
 export interface Message {
-    _id?: string;
+    _id: string;
     roomId: string; // Chat ID
-    senderId: {
-        firstName: string;
-        lastName?: string;
-        email: string;
-        _id: string;
-        profilePicture?: string;
-    };
+    /** Missing on old messages of people whose account was deleted by hand. */
+    senderId?: BaseUserInfo | null;
     text?: string;
-    files?: {
-        public_id?: string;
-        originalName?: string;
-        url?: string;
-        type?: "image" | "document" | "audio";
-        duration?: number;
-        waveform?: number[];
-    }[];
-    status: "sent" | "delivered" | "seen";
-    readby: string[];
+    files?: MessageFile[];
+    readby?: string[];
     isEdited?: boolean;
-    messageType: "text" | "code" | "voice" | "call";
-    createdAt?: Date;
-    updatedAt?: Date;
+    messageType: "text" | "code" | "voice";
+    /** The app's own name for a message until it is saved. */
+    clientId?: string;
+    /** Only while the server doesn't have the message. */
+    state?: "sending" | "failed";
+    failure?: string;
+    createdAt: Date | string;
+    updatedAt?: Date | string;
 }
 
 export type CallLogStatus =
@@ -35,25 +38,16 @@ export type CallLogStatus =
 
 export type CallLogDirection = "outgoing" | "incoming";
 
+/** Someone in a call. Only the id when the server didn't look the person up. */
+type CallPerson = (Partial<BaseUserInfo> & { _id: string }) | string;
+
 export interface CallRecord {
     _id?: string;
     roomId: string;
     callId: string;
     kind: "audio" | "video";
-    callerId: {
-        _id: string;
-        firstName?: string;
-        lastName?: string;
-        email?: string;
-        profilePicture?: string;
-    };
-    peerId: {
-        _id: string;
-        firstName?: string;
-        lastName?: string;
-        email?: string;
-        profilePicture?: string;
-    };
+    callerId: CallPerson;
+    peerId: CallPerson;
     direction: CallLogDirection;
     status: CallLogStatus;
     durationSec?: number;
@@ -62,22 +56,4 @@ export interface CallRecord {
     endedBy: "self" | "peer" | "timeout" | "system";
     createdAt?: string | Date;
     updatedAt?: string | Date;
-}
-
-// Reuse Message as the list envelope used by the chat window's message
-// query. Call logs are stored separately, but we surface them through the
-// same message list by tagging them with messageType: "call".
-export interface ChatItem {
-    _id?: string;
-    roomId: string;
-    messageType: Message["messageType"];
-    createdAt?: Date;
-    senderId?: Message["senderId"];
-    text?: string;
-    files?: Message["files"];
-    // call log specific
-    callLog?: CallRecord;
-    status?: Message["status"];
-    readby?: string[];
-    isEdited?: boolean;
 }

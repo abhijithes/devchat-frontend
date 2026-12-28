@@ -1,70 +1,39 @@
-# React + TypeScript + Vite
+# DevChat
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A chat and project manager for developers: projects, tasks, private and group chats, code review in chat, voice calls, notifications and a personal to-do list.
 
-Currently, two official plugins are available:
+This is the app. The server is a separate repository.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Run it on your computer
 
-## Expanding the ESLint configuration
+You need Node 22 or newer and [pnpm](https://pnpm.io/installation).
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default tseslint.config([
-  
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      ...tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      ...tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      ...tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+pnpm install
+cp .env.example .env
+pnpm dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+It opens on http://localhost:5173 and expects the server on port 5001.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+| Setting in `.env` | For |
+| --- | --- |
+| `VITE_API_URL` | The server's address, ending in `/api` |
+| `VITE_SOCKET_URL` | The server's address for the live connection |
+| `VITE_GOOGLE_CLIENT_ID` | The Google button. The same id as on the server |
+| `VITE_VAPID_PUBLIC_KEY` | Browser notifications. The public key that belongs to the server's |
 
-export default tseslint.config([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Always set the first two. Without them, the app uses the live server.
+
+## Work on it
+
+```bash
+pnpm test       # tests
+pnpm lint       # code rules
+pnpm build      # types and production build
 ```
+
+The same checks run on every pull request.
+
+- [How the app is built](docs/architecture.md)
+- [AGENTS.md](AGENTS.md): conventions, for people and AI assistants. `CLAUDE.md` only points to it.

@@ -1,32 +1,7 @@
-import { useState } from "react";
-
-const STORAGE_KEY = "chatSidebarExpanded";
-
-export const getSidebarExpanded = (): boolean => {
-    try {
-        return localStorage.getItem(STORAGE_KEY) === "true";
-    } catch {
-        return false;
-    }
-};
-
-export const setSidebarExpanded = (value: boolean) => {
-    try {
-        localStorage.setItem(STORAGE_KEY, String(value));
-    } catch {
-        // ignore
-    }
-};
+import { setSidebarExpanded, useSidebarExpanded } from "./sidebarPreference";
 
 export const ChatSettingsContent = () => {
-    const [expanded, setExpanded] = useState(getSidebarExpanded);
-
-    const handleToggle = () => {
-        const next = !expanded;
-        setExpanded(next);
-        setSidebarExpanded(next);
-        window.dispatchEvent(new Event("sidebarPreferenceChanged"));
-    };
+    const expanded = useSidebarExpanded();
 
     return (
         <div className="flex flex-col gap-4 mt-2">
@@ -34,7 +9,10 @@ export const ChatSettingsContent = () => {
             <div className="flex items-center justify-between">
                 <span className="text-sm text-zinc-600">Expand chat list</span>
                 <button
-                    onClick={handleToggle}
+                    role="switch"
+                    aria-checked={expanded}
+                    aria-label="Expand chat list"
+                    onClick={() => setSidebarExpanded(!expanded)}
                     className={`relative w-10 h-5 rounded-full transition-colors duration-200 ${
                         expanded ? "bg-violet-500" : "bg-zinc-300"
                     }`}

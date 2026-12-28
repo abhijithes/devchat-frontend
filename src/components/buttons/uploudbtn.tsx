@@ -1,30 +1,21 @@
 import React, { useState, useRef } from "react";
-import { endpoints } from "../../constant/constant";
+import { addProjectDocuments } from "../../services/project-service";
+import { addTaskDocuments } from "../../services/task-service";
+import { toDocument, uploadFiles, type UploadedFile } from "../../services/upload-service";
 import { X, FileUp, Upload } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { errorMessage } from "../../utils/error-message";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 
 interface UploadButtonProps {
-    onUploadComplete: (file: UploadedFile | UploadedFile[]) => void;
-    type?: "project" | "ticket" | "";
+    /** Called for each file, once all of them are saved. */
+    onUploadComplete: (file: UploadedFile) => void;
+    /** Without it, the files go to the project in the address. */
     ticketId?: string;
 }
 
-interface UploadedFile {
-    url: string;
-    public_id: string;
-    originalName?: string;
-}
-
-interface CloudinaryResponse {
-    files: UploadedFile[];
-    url?: string;
-    public_id?: string;
-    originalName?: string;
-}
-
-const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "project", ticketId }) => {
+const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, ticketId }) => {
     const { id } = useParams<{ id: string }>();
     const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
     const [previewUrls, setPreviewUrls] = useState<(string | null)[]>([]);
@@ -34,107 +25,18 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
     const queryClient = useQueryClient();
     const { showSnackBar } = useSnackBar();
 
-    // Mutation for uploading files to Cloudinary
-    const uploadToCloudinaryMutation = useMutation({
-        mutationFn: async (files: File[]) => {
-            const formData = new FormData();
-            files.forEach((file) => {
-                formData.append("files", file);
-            });
-
-            const response = await fetch(endpoints.upload, {
-                method: "POST",
-                body: formData,
-                headers: {
-                    authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                },
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.message || "Upload failed");
-            }
-
-            showSnackBar("Uploud success", "success", 3000);
-            return data as CloudinaryResponse;
-        },
-        onError: (error: Error) => {
-            console.error("Upload error:", error);
-            alert("File upload failed. Please try again.");
-        },
-    });
-
-    // Mutation for uploading file data to database
-    const uploadToDatabaseMutation = useMutation({
-        mutationFn: async (filedata: CloudinaryResponse) => {
-            const uploadedDocuments = filedata.files.map((file) => ({
-                fileName: file.public_id,
-                originalName: file.originalName,
-                fileUrl: file.url,
-            }));
-            console.log("Uploading to database:", uploadedDocuments);
-
-            const response = await fetch(
-                type === "project"
-                    ? endpoints.addDoc(id)
-                    : type === "ticket"
-                    ? endpoints.AddTaskDocument(ticketId)
-                    : "",
-                {
-                    method: "PATCH",
-                    body: JSON.stringify(uploadedDocuments),
-                    headers: {
-                        "content-type": "application/json",
-                        authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-                    },
-                }
-            );
-
-            if (!response.ok) {
-                throw new Error("Failed to upload file to database");
-            }
-
-            const data = await response.json();
-            console.log("File uploaded to database", data);
-            return data;
-        },
-        onSuccess: () => {
-            // Invalidate relevant queries if needed
-            queryClient.invalidateQueries({ queryKey: ["project", id] });
-        },
-    });
-
-    // Combined upload mutation
     const uploadMutation = useMutation({
         mutationFn: async (files: File[]) => {
-            // First upload to Cloudinary
-            const cloudinaryResponse = await uploadToCloudinaryMutation.mutateAsync(files);
-            console.log("Cloudinary response:", cloudinaryResponse);
-
-            // Then upload to database
-            await uploadToDatabaseMutation.mutateAsync(cloudinaryResponse);
-
-            return cloudinaryResponse;
+            const uploaded = await uploadFiles(files);
+            const documents = uploaded.map(toDocument);
+            if (ticketId) await addTaskDocuments(ticketId, documents);
+            else if (id) await addProjectDocuments(id, documents);
+            return uploaded;
         },
-        onSuccess: (data: CloudinaryResponse) => {
-            // Call the completion callback
-            if (Array.isArray(data.files)) {
-                data.files.forEach((file: UploadedFile) => {
-                    onUploadComplete({
-                        url: file.url,
-                        public_id: file.public_id,
-                        originalName: file.originalName,
-                    });
-                });
-            } else {
-                // Fallback if only one file
-                onUploadComplete({
-                    url: data.url!,
-                    public_id: data.public_id!,
-                    originalName: data.originalName,
-                });
-            }
+        onSuccess: (uploaded) => {
+            showSnackBar("Uploud success", "success", 3000);
+            queryClient.invalidateQueries({ queryKey: ["project", id] });
+            uploaded.forEach(onUploadComplete);
 
             // Reset UI and close popup
             setSelectedFiles([]);
@@ -178,19 +80,19 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
     };
 
     // Drag and drop handlers
-    const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    const handleDragOver = (e: React.DragEvent) => {
         e.preventDefault();
         e.stopPropagation();
         setIsDragOver(true);
     };
 
-    const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    const handleDragLeave = (e: React.DragEvent) => {
         e.preventDefault();
         e.stopPropagation();
         setIsDragOver(false);
     };
 
-    const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    const handleDrop = (e: React.DragEvent) => {
         e.preventDefault();
         e.stopPropagation();
         setIsDragOver(false);
@@ -235,14 +137,6 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
         setPreviewUrls((prev) => prev.filter((_, i) => i !== index));
     };
 
-    const handleLabelClick = (e: React.MouseEvent) => {
-        if (selectedFiles.length >= 10) {
-            e.preventDefault();
-            return;
-        }
-        fileInputRef.current?.click();
-    };
-
     return (
         <>
             {/* Upload Icon Button */}
@@ -251,7 +145,7 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
                 className="p-2 text-white rounded-sm hover:bg-gray-200 transition-colors centered cursor-pointer"
                 title="Upload files"
             >
-                <FileUp size={36} color="black" />
+                <FileUp size={36} color="var(--color-black)" />
                 <div className="flex flex-col ml-2 items-start justify-start">
                     <span className="text-text font-semibold text-sm">Upload</span>
                     <span className="text-text text-sm">Document</span>
@@ -260,7 +154,7 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
 
             {/* Popup Modal with Black Background */}
             {showPopup && (
-                <div className="fixed inset-0 bg-black/30 bg-opacity-75 flex items-center justify-center z-50 p-4">
+                <div className="fixed inset-0 bg-overlay/30 bg-opacity-75 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-sm shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto border-1">
                         {/* Header */}
                         <div className="flex items-center justify-between p-4 border-b">
@@ -269,6 +163,7 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
                                 <span className="text-sm text-gray-500">{selectedFiles.length}/10 files</span>
                                 <button
                                     onClick={handleClosePopup}
+                                    aria-label="Close"
                                     className="p-1 hover:bg-gray-100 rounded-full transition-colors"
                                     disabled={loading}
                                 >
@@ -291,7 +186,7 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
                             {/* Error message */}
                             {uploadMutation.isError && (
                                 <div className="mb-3 p-2 bg-red-50 border border-red-200 rounded text-sm text-red-800">
-                                    Upload failed: {uploadMutation.error?.message}
+                                    Upload failed: {errorMessage(uploadMutation.error, "please try again")}
                                 </div>
                             )}
 
@@ -309,11 +204,14 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
                                                             alt={`Preview ${idx + 1}`}
                                                             className="w-full h-full object-cover border rounded"
                                                         />
-                                                        <X
-                                                            className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5 cursor-pointer shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                                                            size={16}
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`Remove ${selectedFiles[idx].name}`}
+                                                            className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5 cursor-pointer shadow-lg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                                                             onClick={() => removeFile(idx)}
-                                                        />
+                                                        >
+                                                            <X size={12} />
+                                                        </button>
                                                         <div className="absolute bottom-0 left-0 right-0 bg-black bg-opacity-50 text-white text-xs p-1 text-center">
                                                             {idx + 1}
                                                         </div>
@@ -325,11 +223,14 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
                                                                 ? selectedFiles[idx].name.substring(0, 15) + "..."
                                                                 : selectedFiles[idx].name}
                                                         </div>
-                                                        <X
-                                                            className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5 cursor-pointer shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
-                                                            size={16}
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`Remove ${selectedFiles[idx].name}`}
+                                                            className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5 cursor-pointer shadow-lg opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                                                             onClick={() => removeFile(idx)}
-                                                        />
+                                                        >
+                                                            <X size={12} />
+                                                        </button>
                                                         <div className="absolute bottom-0 left-0 right-0 bg-black bg-opacity-50 text-white text-xs p-1 text-center">
                                                             {idx + 1}
                                                         </div>
@@ -355,13 +256,15 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
 
                                 {/* Drag and drop area */}
                                 {selectedFiles.length < 10 && (
-                                    <div
+                                    <button
+                                        type="button"
+                                        disabled={loading}
                                         onDragOver={handleDragOver}
                                         onDragLeave={handleDragLeave}
                                         onDrop={handleDrop}
-                                        onClick={handleLabelClick}
-                                        className={`border-2 border-dashed rounded cursor-pointer text-center transition-all ${
-                                            selectedFiles.length >= 10 || loading
+                                        onClick={() => fileInputRef.current?.click()}
+                                        className={`w-full border-2 border-dashed rounded cursor-pointer text-center transition-all ${
+                                            loading
                                                 ? "bg-gray-100 border-gray-300 text-gray-400 cursor-not-allowed"
                                                 : isDragOver
                                                 ? "bg-blue-50 border-blue-400 border-2"
@@ -377,13 +280,13 @@ const UploadButton: React.FC<UploadButtonProps> = ({ onUploadComplete, type = "p
                                                 {isDragOver ? "Drop files here" : "Choose Files"}
                                             </div>
                                             <div className="text-sm text-gray-500">
-                                                {selectedFiles.length >= 10 || loading
-                                                    ? "Maximum files reached or uploading in progress"
+                                                {loading
+                                                    ? "Uploading in progress"
                                                     : "Click to browse or drag and drop files here"}
                                             </div>
                                             <div className="text-xs text-gray-400 mt-2">Supports all file types</div>
                                         </div>
-                                    </div>
+                                    </button>
                                 )}
 
                                 {/* Upload button */}

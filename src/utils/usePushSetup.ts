@@ -14,8 +14,6 @@ import { getToken } from "./token";
  */
 export function usePushSetup() {
     useEffect(() => {
-        console.log("[Push] usePushSetup mounted, isPushSupported:", isPushSupported());
-        console.log("[Push] Notification.permission:", Notification.permission);
 
         if (!isPushSupported()) return;
 
@@ -25,10 +23,8 @@ export function usePushSetup() {
         const setup = async () => {
             if (hasSubscribed || disposed) return;
 
-            const token = getToken();
-            if (!token) return;
+            if (!getToken()) return;
 
-            console.log("[Push] Token found, setting up...");
 
             // Stop polling once we have a token
             hasSubscribed = true;
@@ -38,25 +34,21 @@ export function usePushSetup() {
 
             // 2. Check existing permission
             if (Notification.permission === "granted") {
-                console.log("[Push] Permission already granted, subscribing...");
-                await subscribeToPush(token);
+                await subscribeToPush();
                 return;
             }
 
             if (Notification.permission === "denied") {
-                console.log("[Push] Permission denied, cannot request again");
                 return;
             }
 
             // 3. Permission not yet decided — request it
             // NOTE: On some browsers, this must come from a user gesture.
             // It will still work on most modern browsers without one.
-            console.log("[Push] Requesting notification permission...");
             const permission = await requestPermission();
-            console.log("[Push] Permission result:", permission);
 
             if (permission === "granted" && !disposed) {
-                await subscribeToPush(token);
+                await subscribeToPush();
             }
         };
 

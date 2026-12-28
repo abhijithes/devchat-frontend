@@ -30,7 +30,7 @@ export default function ProgressBar({
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={Math.round(value)}
-      className={`w-full bg-zinc-200/60 dark:bg-zinc-800/40 ${rounded} overflow-hidden ${className}`}
+      className={`w-full bg-zinc-200/60 ${rounded} overflow-hidden ${className}`}
     >
       {/* track */}
       <div

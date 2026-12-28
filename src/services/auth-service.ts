@@ -1,52 +1,48 @@
-// src/services/otpService.ts
-import axios from "axios";
 import { endpoints } from "../constant/constant";
+import type { SignedInUser } from "../types/user";
+import api from "../utils/axios";
+import { errorMessage } from "../utils/error-message";
 
-type GoogleAuthResponse = {
-  token?: string;
-  jwt?: string;
-  accessToken?: string;
-  session?: string;
-  publicData?: unknown;
-  user?: unknown;
-  message?: string;
+export interface Session {
+    token: string;
+    publicData: SignedInUser;
+}
+
+export interface Registration {
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+    /** From verifyOtp: proof that this email was verified. */
+    verificationToken: string;
+}
+
+/** Posts, and fails with a message that can be shown. */
+const post = async <T>(url: string, body: object, fallback: string): Promise<T> => {
+    try {
+        const { data } = await api.post<T>(url, body);
+        return data;
+    } catch (error) {
+        throw new Error(errorMessage(error, fallback));
+    }
 };
 
-export const sendOtp = async (email: string) => {
-  try {
-    const res = await axios.post(endpoints.optSend, { email });
-    return res;
-  } catch (error) {
-    throw new Error(error.response.data.message);
-  }
-};
+export const login = (email: string, password: string) =>
+    post<Session>(endpoints.login, { email, password }, "Failed to connect to the server");
 
-export const verifyOtp = async (email: string, otp: string) => {
-  try {
-    const res = await axios.post(endpoints.otpVerify, {
-      email,
-      otp,
-    });
-    return res;
-  } catch (error) {
-    throw new Error(error.response.data.message);
-  }
-};
+export const register = (registration: Registration) =>
+    post<unknown>(endpoints.register, registration, "Failed to connect to the server");
 
-export const signInWithGoogle = async (credential: string) => {
-  const response = await fetch(endpoints.googleLogin, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ credential }),
-  });
+export const signInWithGoogle = (credential: string) =>
+    post<Session>(endpoints.googleLogin, { credential }, "Google sign-in failed");
 
-  const data = (await response.json()) as GoogleAuthResponse;
+export const sendOtp = (email: string) =>
+    post<unknown>(endpoints.optSend, { email }, "Having issues with email verification. Try later.");
 
-  if (!response.ok) {
-    throw new Error(data.message || "Google sign-in failed");
-  }
-
-  return data;
-};
+/** The server before December 2026 answers without a token. */
+export const verifyOtp = (email: string, otp: string) =>
+    post<{ verificationToken?: string }>(
+        endpoints.otpVerify,
+        { email, otp },
+        "Having trouble verifying your OTP. Try later.",
+    );

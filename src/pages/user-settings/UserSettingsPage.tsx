@@ -1,20 +1,44 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { removeToken } from "../../utils/token";
+import RemoveAccountDialog from "../../components/remove-account/RemoveAccountDialog";
+import { useSnackBar } from "../../components/snack-bar/snack-bar-context";
 import { NotificationSounds } from "../../constant/audio-files";
+import { getAccountSettings, saveActiveStatus } from "../../services/account-service";
+import { logout } from "../../utils/logout";
+import { getTheme, setTheme, type Theme } from "../../utils/theme";
 
-const themes = ["Light", "Dark", "System Default"];
+const themes: { value: Theme; name: string }[] = [
+  { value: "light", name: "Light" },
+  { value: "dark", name: "Dark" },
+  { value: "system", name: "System Default" },
+];
 
 const UserSettingsPage = () => {
-  const [selectedTheme, setSelectedTheme] = useState("System Default");
+  const [selectedTheme, setSelectedTheme] = useState(getTheme);
   const [selectedSound, setSelectedSound] = useState(1001);
-  const [activeStatus, setActiveStatus] = useState(true);
+  const [isRemovingAccount, setIsRemovingAccount] = useState(false);
+  const { showSnackBar } = useSnackBar();
+  const queryClient = useQueryClient();
 
-  const handleLogout = () => {
-    removeToken();
+  const { data: settings } = useQuery({
+    queryKey: ["accountSettings"],
+    queryFn: getAccountSettings,
+  });
+  const activeStatus = useMutation({
+    mutationFn: saveActiveStatus,
+    onSuccess: (saved) => queryClient.setQueryData(["accountSettings"], saved),
+    onError: () => showSnackBar("Your active status couldn't be changed. Please try again.", "error", 3000),
+  });
+  // While it is being saved, the box already shows the new choice.
+  const isShownActive = activeStatus.isPending ? activeStatus.variables : (settings?.showActiveStatus ?? true);
+
+  const handleChangeTheme = (theme: Theme) => {
+    setTheme(theme);
+    setSelectedTheme(theme);
   };
 
-  const handleRemoveAccount = () => {
-    console.log("Account removed");
+  const handleLogout = () => {
+    logout();
   };
 
   // Load saved sound on mount
@@ -25,12 +49,12 @@ const UserSettingsPage = () => {
     }
   }, []);
 
-  const hanldeChangeNotificationSound = (id) => {
-    localStorage.setItem("DEV_CHATS_NOTI_SOUND", id.toString());
+  const hanldeChangeNotificationSound = (id: string) => {
+    localStorage.setItem("DEV_CHATS_NOTI_SOUND", id);
 
     setSelectedSound(Number(id));
     const selected = NotificationSounds.find(
-      (s) => s.audioId === selectedSound
+      (s) => s.audioId === Number(id)
     );
 
     if (selected && selected.src) {
@@ -58,12 +82,13 @@ const UserSettingsPage = () => {
           <h2 className="text-xl font-medium mb-3">Theme Customization</h2>
           <select
             value={selectedTheme}
-            onChange={(e) => setSelectedTheme(e.target.value)}
+            onChange={(e) => handleChangeTheme(e.target.value as Theme)}
+            aria-label="Theme"
             className="w-full md:w-1/2 border border-gray-300 rounded-md p-2 focus:outline-none focus:ring focus:border-black bg-transparent"
           >
-            {themes.map((theme, i) => (
-              <option key={i} value={theme}>
-                {theme}
+            {themes.map(({ value, name }) => (
+              <option key={value} value={value}>
+                {name}
               </option>
             ))}
           </select>
@@ -88,17 +113,22 @@ const UserSettingsPage = () => {
         {/* Active Status */}
         <section>
           <h2 className="text-xl font-medium mb-3">Active Status</h2>
-          <div className="flex items-center gap-3">
+          <label className="flex items-center gap-3 w-max max-w-full cursor-pointer">
             <input
               type="checkbox"
-              checked={activeStatus}
-              onChange={(e) => setActiveStatus(e.target.checked)}
-              className="w-5 h-5 accent-black cursor-pointer"
+              checked={isShownActive}
+              onChange={(e) => activeStatus.mutate(e.target.checked)}
+              disabled={!settings || activeStatus.isPending}
+              className="w-5 h-5 shrink-0 accent-black cursor-pointer"
             />
             <span className="text-gray-700">
               Show me as active to other users
             </span>
-          </div>
+          </label>
+          <p className="text-sm text-gray-600 mt-2">
+            When this is off, others see you as offline and can't call you. You
+            still get their messages.
+          </p>
         </section>
 
         {/* Logout */}
@@ -115,17 +145,20 @@ const UserSettingsPage = () => {
         <section>
           <h2 className="text-xl font-medium mb-3 text-red-600">Danger Zone</h2>
           <p className="text-gray-600 mb-3">
-            Once you remove your account, all your data will be permanently
-            deleted. This action cannot be undone.
+            Removing your account can't be undone. You will see what happens to
+            your projects and messages before you confirm.
           </p>
           <button
-            onClick={handleRemoveAccount}
+            onClick={() => setIsRemovingAccount(true)}
             className="text-sm font-medium text-white bg-red-600 px-5 py-2 rounded-md hover:bg-red-700 transition"
           >
             Remove Account
           </button>
         </section>
       </div>
+      {isRemovingAccount && (
+        <RemoveAccountDialog onClose={() => setIsRemovingAccount(false)} />
+      )}
     </div>
   );
 };

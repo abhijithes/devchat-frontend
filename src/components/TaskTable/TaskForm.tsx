@@ -1,24 +1,26 @@
 import { useState } from "react";
 import FindUser from "../find-users/FindUser";
-import type { Member, Task } from "./TaskTypes";
+import type { BaseUserInfo } from "../../constant/types";
+import { PrioritySelect, StatusSelect } from "./TaskFieldSelects";
+import type { Task, TaskInput } from "../../types/task";
 
-interface TaskForm {
-    onSubmit: (taskData) => void;
+interface TaskFormProps {
+    onSubmit: (task: TaskInput) => void;
     onClose: () => void;
     initialData?: Task;
-    members: Member[];
+    members: BaseUserInfo[];
     isLoading?: boolean;
 }
 
-export const TaskForm: React.FC<TaskForm> = ({ onSubmit, onClose, initialData, members, isLoading }) => {
+export const TaskForm: React.FC<TaskFormProps> = ({ onSubmit, onClose, initialData, members, isLoading }) => {
     const [task, setTask] = useState({
         taskId: initialData?.taskId ? initialData?.taskId : "",
         name: initialData?.name ? initialData?.name : "",
         priority: initialData?.priority ? initialData?.priority : "required",
         status: initialData?.status ? initialData?.status : "not-started",
         assignee: {
-            _id: initialData?.assignee._id ?? "",
-            email: initialData?.assignee.email ?? "",
+            _id: initialData?.assignee?._id ?? "",
+            email: initialData?.assignee?.email ?? "",
         },
         dueDate: initialData?.dueDate
             ? new Date(initialData.dueDate).toISOString().split("T")[0]
@@ -71,45 +73,26 @@ export const TaskForm: React.FC<TaskForm> = ({ onSubmit, onClose, initialData, m
                 </div>
                 <div>
                     <label className="text-sm text-gray-600">Priority</label>
-                    <select
-                        name="priority"
+                    <PrioritySelect
                         value={task.priority}
                         onChange={(e) => handleChange("priority", e.target.value)}
                         className="w-full bg-gray-50 border rounded-lg px-3 py-2"
-                    >
-                        <option value="urgent">Urgent</option>
-                        <option value="required">Required</option>
-                        <option value="completed">Completed</option>
-                    </select>
+                    />
                 </div>
                 <div>
                     <label className="text-sm text-gray-600">Status</label>
-                    <select
-                        name="status"
+                    <StatusSelect
                         value={task.status}
                         onChange={(e) => handleChange("status", e.target.value)}
                         className="w-full bg-gray-50 border rounded-lg px-3 py-2"
-                    >
-                        <option value="not-started">Not started</option>
-                        <option value="in-progress">In progress</option>
-                        <option value="completed">Completed</option>
-                    </select>
+                    />
                 </div>
                 <div className="sm:col-span-2">
                     <label className="text-sm text-gray-600">Assignee</label>
                     <FindUser
                         users={members}
-                        selectType="single"
-                        onUserSelect={(user: any) => {
-                            setTask((prev) => ({
-                                ...prev,
-                                assignee: { _id: user?._id, email: user?.email },
-                            }));
-                            console.log(task);
-                        }}
-                        activeStyle="bg-zinc-300"
-                        inputStyle="bg-gray-50 rounded-lg"
-                        defaultValue={task.assignee.email ?? ""}
+                        onUserSelect={({ _id, email }) => setTask((prev) => ({ ...prev, assignee: { _id, email } }))}
+                        defaultValue={task.assignee.email}
                     />
                 </div>
             </div>

@@ -1,21 +1,6 @@
-import React, { useRef } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { endpoints } from "../constant/constant";
-import { useLoader } from "../contexts/GlobalLoaderContext";
-import { optionsForContextBox } from "../constant/option_config";
-import api from "../utils/axios";
-
-interface Project {
-  projects: { _id: string; name: string }[];
-  assignedProjects: { _id: string; name: string }[];
-}
-
-// Fetch projects function with proper typing
-const fetchProjects = async (): Promise<Project> => {
-  const { data } = await api.get<Project>(endpoints.getAllProjectNames);
-  return data;
-};
+import { Link, useParams } from "react-router-dom";
+import { errorMessage } from "../utils/error-message";
+import { useProjectNames } from "./project/useProjectNames";
 
 /* ============================================================
    Reusable Skeleton Components
@@ -56,63 +41,23 @@ const ProjectSectionSkeleton: React.FC<{
    Main Component
    ============================================================ */
 
-const SidebarButtons: React.FC = () => {
-  const { showLoader, hideLoader } = useLoader();
-  const projectButtonRef = useRef<(HTMLAnchorElement | null)[]>([]);
-  const navigate = useNavigate();
-  const params = useParams();
+const ProjectLink = ({ project }: { project: { _id: string; name: string } }) => {
+  const { id } = useParams();
+  return (
+    <Link
+      to={`/project/${project._id}`}
+      className={`${
+        id === project._id ? "from-blue-100 to-zinc-200" : "from-white to-zinc-200"
+      } bg-gradient-to-tr  text-black px-3 py-2 md:px-4 md:py-2 w-full text-left hover:bg-zinc-200 hover:border-zinc-300 transition-all duration-200 block rounded-xl border border-transparent`}
+    >
+      <span className="truncate block text-sm md:text-base">{project.name}</span>
+    </Link>
+  );
+};
 
-  // TanStack Query with explicit generics
-  const {
-    data: projects,
-    isLoading,
-    isError,
-    error,
-  } = useQuery<Project, Error>({
-    queryKey: ["projects"],
-    queryFn: async () => {
-      showLoader();
-      try {
-        const data = await fetchProjects();
-        return data;
-      } finally {
-        hideLoader();
-      }
-    },
-    retry: 1,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  });
+const SidebarButtons = () => {
+  const { data: projects, isLoading, isError, error } = useProjectNames();
 
-  const handleOpenOptions = (event: React.MouseEvent, index: number) => {
-    event.preventDefault();
-    const element = projectButtonRef.current[index];
-    if (!element) return;
-
-    const child = element.children[0] as HTMLElement;
-    if (!child) return;
-
-    child.classList.remove("hidden");
-  };
-
-  const handleClickOutside = (event: MouseEvent) => {
-    projectButtonRef.current.forEach((refEl) => {
-      if (refEl && !refEl.contains(event.target as Node)) {
-        const child = refEl.children[0] as HTMLElement;
-        if (child && !child.classList.contains("hidden")) {
-          child.classList.add("hidden");
-        }
-      }
-    });
-  };
-
-  React.useEffect(() => {
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
-
-  // Safe array access with proper typing
   const userProjects = projects?.projects || [];
   const assignedProjects = projects?.assignedProjects || [];
 
@@ -142,7 +87,7 @@ const SidebarButtons: React.FC = () => {
       {/* ================= Error State ================= */}
       {isError && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-3 py-2 md:px-4 md:py-2 w-full text-left rounded text-sm">
-          {error?.message || "Failed to load projects"}
+          {errorMessage(error, "Failed to load projects")}
         </div>
       )}
 
@@ -160,44 +105,8 @@ const SidebarButtons: React.FC = () => {
             </p>
           )}
 
-          {userProjects.map((project, index) => (
-            <div key={project._id} className="relative group">
-              <button
-                onContextMenu={(e) => handleOpenOptions(e, index)}
-                onClick={() => navigate(`/project/${project._id}`)}
-                className={`
-                 ${
-                   params?.id !== project._id
-                     ? "from-white to-zinc-200"
-                     : "from-blue-100 to-zinc-200"
-                 }  
-                  bg-gradient-to-tr  text-black px-3 py-2 md:px-4 md:py-2 w-full text-left hover:bg-zinc-200 hover:border-zinc-300 transition-all duration-200 block rounded-xl border border-transparent cursor-pointer`}
-              >
-                <span className="truncate block text-sm md:text-base">
-                  {project.name}
-                </span>
-              </button>
-
-              {/* Context Menu (sibling, not nested inside <a> or <button>) */}
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="hidden absolute left-full top-0 w-48 sm:w-56 md:w-64 lg:w-72 h-max flex-col gap-3 bg-white border border-zinc-200 rounded-lg z-50 p-4 shadow-xl "
-              >
-                <h1 className="font-bold text-base md:text-lg">Options</h1>
-                <div className="flex flex-col gap-2 mt-1">
-                  {optionsForContextBox.map((data, idx) => (
-                    <Link
-                      to={data.path(project._id)}
-                      key={idx}
-                      target="_blank"
-                      className="py-2 px-2 hover:text-green-600 hover:font-medium transition-colors duration-200 text-sm md:text-base rounded hover:bg-gray-50"
-                    >
-                      {data.text}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            </div>
+          {userProjects.map((project) => (
+            <ProjectLink key={project._id} project={project} />
           ))}
 
           {/* Assigned Projects Section */}
@@ -212,24 +121,7 @@ const SidebarButtons: React.FC = () => {
           )}
 
           {assignedProjects.map((project) => (
-            <Link
-              key={project._id}
-              to={`/project/${project._id}`}
-              className={`
-                 ${
-                   params?.id !== project._id
-                     ? "from-white to-zinc-200"
-                     : "from-blue-100 to-zinc-200"
-                 }  
-                  bg-gradient-to-tr  text-black px-3 py-2 md:px-4 md:py-2 w-full text-left hover:bg-zinc-200 hover:border-zinc-300 transition-all duration-200 block rounded-xl border border-transparent`}
-            >
-              <span className="truncate block text-sm md:text-base">
-                {project.name}
-              </span>
-
-              {/* Hover indicator */}
-              <div className="absolute inset-0 border-2 border-transparent  rounded pointer-events-none" />
-            </Link>
+            <ProjectLink key={project._id} project={project} />
           ))}
 
           {/* Empty state when no projects at all */}

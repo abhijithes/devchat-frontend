@@ -14,11 +14,11 @@ const SelectChat = () => {
           <MessageCircle size={50} className="text-white" />
         </div>
 
-        <h2 className="text-2xl font-semibold mt-6 text-gray-800 dark:text-gray-100">
+        <h2 className="text-2xl font-semibold mt-6 text-gray-800">
           Select a Chat
         </h2>
 
-        <p className="text-gray-500 dark:text-gray-400 mt-2 max-w-sm">
+        <p className="text-gray-500 mt-2 max-w-sm">
           Choose a conversation from the sidebar to start chatting.  
           Your messages will appear here.
         </p>

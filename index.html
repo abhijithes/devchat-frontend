@@ -7,6 +7,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <title>DevChat</title>
+    <script>
+      // The chosen theme, before anything is drawn. Keep it in step with src/utils/theme.ts.
+      (function () {
+        var theme = localStorage.getItem("DEV_CHATX_THEME");
+        var dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
     <meta name="description" content="DevChat — Chat & collaboration app for developers." />
         <!-- Open Graph -->
     <meta property="og:title" content="DevChat" />

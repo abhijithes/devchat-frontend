@@ -1,29 +1,24 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { endpoints } from "../../constant/constant";
-import api from "../../utils/axios";
+import { updateTask } from "../../services/task-service";
 import DialogueBox from "../dailogue-box/dialogueBox";
 import { TaskForm } from "./TaskForm";
-import type { Member, Task } from "./TaskTypes";
+import type { BaseUserInfo } from "../../constant/types";
+import type { Task, TaskInput } from "../../types/task";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 
 interface EditTaskProps {
     onClose: () => void;
-    member: Member[];
+    member: BaseUserInfo[];
     initialData: Task;
     projectId: string;
 }
-
-const updateTask = async ({ projectId, id, taskData }) => {
-    const res = await api.put(endpoints.updateTask(projectId, id), taskData);
-    return res.data;
-};
 
 export const EditTask: React.FC<EditTaskProps> = ({ onClose, member, projectId, initialData }) => {
     const queryClient = useQueryClient();
     const { showSnackBar } = useSnackBar();
 
     const mutateTask = useMutation({
-        mutationFn: updateTask,
+        mutationFn: (task: TaskInput) => updateTask(projectId, initialData._id, task),
         onError: (error) => showSnackBar(`Updation Failed: ${error}`, "error", 3000),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
@@ -32,15 +27,11 @@ export const EditTask: React.FC<EditTaskProps> = ({ onClose, member, projectId, 
         },
     });
 
-    const onSubmit = async (taskData) => {
-        mutateTask.mutate({ projectId, id: initialData._id, taskData });
-    };
-    const onclose = () => onClose();
     return (
-        <DialogueBox onClose={() => onClose()}>
+        <DialogueBox onClose={onClose}>
             <TaskForm
-                onSubmit={onSubmit}
-                onClose={onclose}
+                onSubmit={mutateTask.mutate}
+                onClose={onClose}
                 members={member}
                 initialData={initialData}
                 isLoading={mutateTask.isPending}

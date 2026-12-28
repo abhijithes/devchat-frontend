@@ -1,107 +1,76 @@
 import { Check, ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { BaseUserInfo } from "../../constant/types";
 
-interface User {
-    _id: number | string;
-    name?: string;
-    email?: string;
-}
-
-interface Props {
-    selectType?: "single" | "multiple";
-    users?: User[];
-    activeStyle?: string;
-    pannelStyle?: string;
-    inputStyle?: string;
-    onUserSelect: (users: User[] | User) => void;
+interface FindUserProps {
+    users: BaseUserInfo[];
+    onUserSelect: (user: BaseUserInfo) => void;
+    /** The email of the person who is chosen already. */
     defaultValue?: string;
 }
 
-const FindUser = ({
-    selectType = "single",
-    activeStyle,
-    pannelStyle,
-    inputStyle,
-    users = [],
-    onUserSelect,
-    defaultValue,
-}: Props) => {
-    const [selectedUsers, setSelectedUsers] = useState<User[]>([]);
-    const [filtered, setFiltered] = useState<User[]>(users);
+/** Finds one of these people by email. */
+const FindUser = ({ users, onUserSelect, defaultValue = "" }: FindUserProps) => {
+    const [selectedId, setSelectedId] = useState<string>();
+    const [filtered, setFiltered] = useState(users);
     const [dropdownOpen, setDropdownOpen] = useState(false);
-    const [input, setInput] = useState(defaultValue ?? "");
+    const [input, setInput] = useState(defaultValue);
 
     // Debounce search filtering
     useEffect(() => {
         const timeout = setTimeout(() => {
             const search = input.toLowerCase();
-            const result = users.filter(
-                (user) => user.name?.toLowerCase().includes(search) || user.email.toLowerCase().includes(search)
-            );
-            setFiltered(result);
+            setFiltered(users.filter((user) => user.email.toLowerCase().includes(search)));
         }, 200);
-        console.log(defaultValue);
 
         return () => clearTimeout(timeout);
     }, [input, users]);
 
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setInput(e.target.value);
-        setDropdownOpen(true);
-    };
-
-    const handleSelectUser = (user: User) => {
-        if (selectType === "single") {
-            setSelectedUsers([user]);
-            setInput(user.email || user.name);
-            onUserSelect(user);
-        } else {
-            setSelectedUsers((prev) =>
-                prev.find((u) => u._id === user._id) ? prev.filter((u) => u._id !== user._id) : [...prev, user]
-            );
-        }
-    };
-
-    const submitSelection = () => {
-        onUserSelect(selectType === "single" ? selectedUsers[0] : selectedUsers);
-        setDropdownOpen(false);
+    const handleSelectUser = (user: BaseUserInfo) => {
+        setSelectedId(user._id);
+        setInput(user.email);
+        onUserSelect(user);
     };
 
     return (
-        <div className={` w-full h-max max-h-36 mt-1 overflow-auto bg-inherit ${pannelStyle}`}>
-            <div className={` w-full flex bg-white p-2 border border-zinc-300 sticky top-0 ${inputStyle}`}>
+        <div className="w-full h-max max-h-36 mt-1 overflow-auto bg-inherit">
+            <div className="w-full flex bg-gray-50 rounded-lg p-2 border border-zinc-300 sticky top-0">
                 <input
                     type="text"
                     required
                     className="w-full outline-none"
                     placeholder="Search user..."
-                    onChange={handleInputChange}
+                    onChange={(e) => {
+                        setInput(e.target.value);
+                        setDropdownOpen(true);
+                    }}
                     value={input}
-                    // onClick={() => setDropdownOpen(true)}
                 />
-                <div
-                    onClick={dropdownOpen ? submitSelection : () => setDropdownOpen(true)}
+                <button
+                    type="button"
+                    aria-label={dropdownOpen ? "Close the list" : "Show everyone"}
+                    aria-expanded={dropdownOpen}
+                    onClick={() => setDropdownOpen(!dropdownOpen)}
                     className="ml-2  hover:bg-zinc-800 hover:text-white grid place-items-center p-1 rounded cursor-pointer"
                 >
                     {dropdownOpen ? <Check size={17} /> : <ChevronDown size={17} />}
-                </div>
+                </button>
             </div>
 
             {dropdownOpen &&
-                filtered.map((user) => {
-                    const isSelected = selectedUsers.some((u) => u._id === user._id);
-                    return (
-                        <div
-                            key={user._id}
-                            className={`p-2 border-b border-gray-300 mt-2 cursor-pointer ${
-                                isSelected ? activeStyle || "text-white bg-zinc-800" : "hover:bg-gray-100"
-                            }`}
-                            onClick={() => handleSelectUser(user)}
-                        >
-                            {user.email ? user.email : user.name}
-                        </div>
-                    );
-                })}
+                filtered.map((user) => (
+                    <button
+                        type="button"
+                        key={user._id}
+                        aria-pressed={user._id === selectedId}
+                        className={`block w-full text-left p-2 border-b border-gray-300 mt-2 cursor-pointer ${
+                            user._id === selectedId ? "bg-zinc-300" : "hover:bg-gray-100"
+                        }`}
+                        onClick={() => handleSelectUser(user)}
+                    >
+                        {user.email}
+                    </button>
+                ))}
         </div>
     );
 };
