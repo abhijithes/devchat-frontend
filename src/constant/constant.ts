@@ -76,8 +76,9 @@ export const endpoints = {
     makeGroupAdmin: (roomId: string) => `${current_url}/chat/${roomId}/make-admin`,
     removeGroupAdmin: (roomId: string) => `${current_url}/chat/${roomId}/remove-admin`,
     removeGroupMember: (roomId: string) => `${current_url}/chat/${roomId}/remove-member`,
-    getChats: (roomId: string, cursor: string | null) =>
-        `${current_url}/message/get-messages/${roomId}?cursor=${cursor ?? ""}`,
+    getChats: (roomId: string, cursor: string | null, limit?: number) =>
+        `${current_url}/message/get-messages/${roomId}?cursor=${cursor ?? ""}${limit ? `&limit=${limit}` : ""}`,
+    searchMessages: `${current_url}/message/search`,
 
     //Message endpoints
     sendMessage: `${current_url}/message/create`,

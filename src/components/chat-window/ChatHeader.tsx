@@ -4,6 +4,9 @@ import { useCall } from "../../contexts/CallContext";
 import type { ChatsListType } from "../../types/chat";
 import { memberCount } from "../../utils/memberCount";
 import { useGroupDetails } from "../group-details/useGroupDetails";
+import { SearchInChatButton } from "../message-search/SearchButton";
+import SearchSteps from "../message-search/SearchSteps";
+import { useMessageSearch } from "../message-search/useMessageSearch";
 import Avatar from "../userIcon/Avatar";
 import UserIcon from "../userIcon/usericon";
 
@@ -59,6 +62,7 @@ const GroupHeader = ({ chat }: { chat: ChatsListType }) => {
                 </div>
                 <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-zinc-400" />
             </div>
+            <SearchInChatButton />
         </div>
     );
 };
@@ -85,12 +89,15 @@ const PrivateHeader = ({ chat, isOnline }: { chat: ChatsListType; isOnline: bool
                     {isOnline ? "online" : "offline"}
                 </p>
             </div>
+            <div className="ml-auto">
+                <SearchInChatButton />
+            </div>
             <button
                 onClick={() => startCall(chat.user, chat.roomId)}
                 disabled={!isOnline || isCallActive}
                 aria-label="Start voice call"
                 title={callTitle}
-                className="ml-auto mr-2 p-2 rounded-full text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                className="mr-2 p-2 rounded-full text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
             >
                 <Phone size={20} />
             </button>
@@ -98,11 +105,18 @@ const PrivateHeader = ({ chat, isOnline }: { chat: ChatsListType; isOnline: bool
     );
 };
 
-const ChatHeader = ({ chat, isOnline }: { chat: ChatsListType; isOnline: boolean }) =>
-    chat.type === "group" ? (
-        <GroupHeader chat={chat} />
-    ) : (
-        <PrivateHeader chat={chat} isOnline={isOnline} />
+const ChatHeader = ({ chat, isOnline }: { chat: ChatsListType; isOnline: boolean }) => {
+    const search = useMessageSearch();
+    const isShowingResult = search.isOpen && !!search.hitId;
+
+    return (
+        <>
+            {isShowingResult && <SearchSteps search={search} />}
+            <div className={isShowingResult ? "hidden md:block" : ""}>
+                {chat.type === "group" ? <GroupHeader chat={chat} /> : <PrivateHeader chat={chat} isOnline={isOnline} />}
+            </div>
+        </>
     );
+};
 
 export default ChatHeader;

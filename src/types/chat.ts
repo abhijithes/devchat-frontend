@@ -1,5 +1,5 @@
 import type { InfiniteData } from "@tanstack/react-query";
-import type { CallRecord, Message } from "../constant/messages";
+import type { CallRecord, Message, MessageFile } from "../constant/messages";
 import type { BaseUserInfo } from "../constant/types";
 
 /** A chat as the app keeps it. */
@@ -32,6 +32,19 @@ export interface MessagePage {
     messages: Message[];
     nextCursor: string | null;
     hasMore: boolean;
+}
+
+/** A message that a search found. */
+export interface FoundMessage extends Pick<Message, "_id" | "roomId" | "senderId" | "messageType" | "createdAt"> {
+    /** The part around the match. Empty when only the name of the file matches. */
+    text: string;
+    /** The file that matches, or else the first one. */
+    file?: Pick<MessageFile, "type" | "originalName">;
+}
+
+export interface SearchPage {
+    results: FoundMessage[];
+    nextCursor: string | null;
 }
 
 export interface CallLogPage {

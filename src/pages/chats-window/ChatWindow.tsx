@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import ChatHeader from "../../components/chat-window/ChatHeader";
 import ChatTimeline from "../../components/chat-window/ChatTimeline";
 import FloatingButtons from "../../components/chat-window/FloatingButtons";
@@ -45,6 +45,7 @@ const ChatWindow = () => {
     const { mutate: editMessage } = useEditMessage();
     const [editing, setEditing] = useState<Message | null>(null);
     const [, setParams] = useSearchParams();
+    const { state } = useLocation();
 
     // Looked up each time, so its words are never old. When it is deleted, what was written stays.
     const [replyingToId, setReplyingToId] = useState<string | null>(null);
@@ -125,7 +126,7 @@ const ChatWindow = () => {
         setParams((old) => {
             old.set("message", messageId);
             return old;
-        }, { replace: true });
+        }, { replace: true, state });
 
     const goToMention = () => {
         if (unread.mentionId) openMessage(unread.mentionId);

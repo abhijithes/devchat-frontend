@@ -4,6 +4,9 @@ import ChatSideBar from "../components/chats/ChatSideBar";
 import { useSidebarExpanded } from "../components/chats/sidebarPreference";
 import GroupDetails from "../components/group-details/GroupDetails";
 import { useGroupDetails } from "../components/group-details/useGroupDetails";
+import { SearchAllButton } from "../components/message-search/SearchButton";
+import SearchPanel from "../components/message-search/SearchPanel";
+import { useMessageSearch } from "../components/message-search/useMessageSearch";
 import { useUsersInChat } from "../contexts/chatListContext";
 import type { ChatsListType } from "../types/chat";
 import { useEffect } from "react";
@@ -22,6 +25,7 @@ const ChatLayout: React.FC = () => {
     const sidebarExpanded = useSidebarExpanded();
     const { view: detailsView, open: openDetails, goBack: leaveDetails } = useGroupDetails();
     const openGroup = detailsView && activeChat?.type === "group" ? activeChat : null;
+    const { isOpen: isSearching } = useMessageSearch();
 
     useEffect(() => {
         const openChat = usersInChat.find((chat) => chat.roomId === openChatId) ?? null;
@@ -69,12 +73,15 @@ const ChatLayout: React.FC = () => {
                 <GroupDetails chat={openGroup} view={detailsView} onOpen={openDetails} onBack={leaveDetails} />
             )}
 
+            {isSearching && <SearchPanel />}
+
             {/* Mobile: chat list as main view */}
             <div
                 className={`md:hidden w-full flex-1 min-h-0 bg-white flex flex-col overflow-hidden ${
                     !isMobileView ? "hidden" : ""
                 }`}
             >
+                {!isEmpty && <SearchAllButton className="mx-4 mb-2" />}
                 <div className="flex-1 overflow-y-auto no-scrollbar">
                     {isEmpty && <EmptyChatList failed={isChatListError} />}
                     {isLoadingChats
@@ -100,12 +107,15 @@ const ChatLayout: React.FC = () => {
                 </div>
             </div>
 
-            {/* Right Sidebar - desktop only. The group details take its place. */}
+            {/* Right Sidebar - desktop only. The group details and the search take its place. */}
             <aside
-                className={`hidden md:flex ${openGroup ? "lg:hidden" : ""} h-full flex-col overflow-hidden transition-all duration-300 ease-in-out  no-scrollbar ${
+                className={`hidden md:flex ${openGroup || isSearching ? "lg:hidden" : ""} h-full flex-col overflow-hidden transition-all duration-300 ease-in-out  no-scrollbar ${
                     sidebarExpanded ? "w-80 md:pt-24 p-3" : "w-[6vw] md:pt-24"
                 }`}
             >
+                {!isEmpty && (
+                    <SearchAllButton isNarrow={!sidebarExpanded} className={sidebarExpanded ? "mb-2.5" : "ml-5 mb-4"} />
+                )}
                 {/* Chat list */}
                 <div className="flex-1 overflow-y-auto no-scrollbar">
                     {isEmpty && <EmptyChatList failed={isChatListError} />}

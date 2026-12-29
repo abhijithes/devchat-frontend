@@ -75,6 +75,7 @@ Keys in use. Invalidate the one that a change affects:
 | `["taskDetails", id]` | One task with comments |
 | `["chatList"]` | Chats |
 | `["messages", roomId]`, `["callLogs", roomId]` | An open chat, loaded page by page |
+| `["messageSearch", roomId or "all", words]` | What a search found, page by page |
 | `["outbox", roomId]` | Your messages that are on their way or weren't sent. Never loaded from the server |
 | `["notifications"]` | Notifications |
 | `["user", id]` | Your own profile, with what is being typed into it |
@@ -121,6 +122,12 @@ People in the chat and people in the project are often not the same. The server 
 Pressing a group's name in the chat opens `src/components/group-details/`: the members, and for admins renaming, adding, and a menu on each person (`MemberActions`) for making them an admin, taking that back, and removing them. `ChatLayout` shows it: over the chat on a phone, in place of the chat list on a wide screen. The address holds what is open (`?details=members` or `?details=add`, read by `useGroupDetails`), so a phone's back button closes it.
 
 Every change goes through `useGroupChange`, which loads `["chatList"]` again. The server tells everyone else in the group with `chat_list_changed`, and their app does the same. Someone who is taken out while the group is open goes back to the list. The panel only hides what a member may not do. The server decides.
+
+## Search
+
+The parts are in `src/components/message-search/`. `ChatLayout` shows the panel like the group details: over a phone, and in place of the chat list on a wide screen. The address holds the whole search (`?find=chat` or `all`, `q`, and `hit` for the result that is open, read by `useMessageSearch`), so a phone's back button goes from a message to the results, and from there to the chat. `show` opens a result with `?message=`, which `useJumpToMessage` follows. While a result is open, the panel stays beside the chat on a wide screen. A phone hides it and shows `SearchSteps` in place of the chat's name.
+
+The server searches, in your own chats only, and cuts long messages around the match.
 
 ## Live connection
 
