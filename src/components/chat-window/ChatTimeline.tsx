@@ -18,6 +18,11 @@ interface ChatTimelineProps {
     onRetry: (message: Message) => void;
     onDiscard: (message: Message) => void;
     onRedial: (call: CallRecord) => void;
+    canCreateTasks: boolean;
+    onCreateTask: (message: Message) => void;
+    onOpenTask: (taskId: string) => void;
+    /** The message that someone came here for. */
+    highlightedId: string | null;
 }
 
 const messageItem = (message: Message): TimelineItem => ({
@@ -41,7 +46,7 @@ const toTimeline = (messages: Message[], calls: CallRecord[], outbox: Message[])
 };
 
 /** Messages and calls together, from old to new. */
-const ChatTimeline = ({ messages, outbox, calls, myId, onRedial, ...messageActions }: ChatTimelineProps) => {
+const ChatTimeline = ({ messages, outbox, calls, myId, onRedial, highlightedId, ...messageActions }: ChatTimelineProps) => {
     const items = useMemo(() => toTimeline(messages, calls, outbox), [messages, calls, outbox]);
 
     return (
@@ -58,11 +63,12 @@ const ChatTimeline = ({ messages, outbox, calls, myId, onRedial, ...messageActio
                 const previous = items[index - 1];
                 const senderId = item.message.senderId?._id;
                 return (
-                    <div key={item.key}>
+                    <div key={item.key} id={`message-${item.message._id}`}>
                         <MessageBox
                             message={item.message}
                             align={senderId === myId ? "right" : "left"}
                             showAvatar={previous?.type !== "message" || previous.message.senderId?._id !== senderId}
+                            isHighlighted={item.message._id === highlightedId}
                             {...messageActions}
                         />
                     </div>

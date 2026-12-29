@@ -136,9 +136,13 @@ describe("an open chat", () => {
         await type("Hi Ben");
         await waitFor(() => expect(within(bubbleOf("Hi Ben")).getByText("delivered")).toBeTruthy());
 
-        await userEvent.click(within(bubbleOf("Hi Ben")).getByRole("button", { name: "Edit" }));
+        const choose = async (text: string, option: string) => {
+            await userEvent.click(within(bubbleOf(text)).getByRole("button", { name: "Message options" }));
+            await userEvent.click(screen.getByRole("menuitem", { name: option }));
+        };
+        await choose("Hi Ben", "Edit");
         await type("!");
-        await userEvent.click(within(bubbleOf("Hi Ben!")).getByRole("button", { name: "Delete" }));
+        await choose("Hi Ben!", "Delete");
         await userEvent.click(screen.getByRole("button", { name: "Remove" }));
         await waitFor(() => expect(changed).toEqual(["edit m-2", "delete m-2"]));
         expect(screen.queryByText("Hi Ben!", bubble)).toBeNull();

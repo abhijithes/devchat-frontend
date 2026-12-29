@@ -22,7 +22,33 @@ export interface TaskInput {
     status: string;
     assignee: { _id: string; email: string };
     dueDate: string;
+    description?: string;
+    documents?: StoredDocument[];
+    /** The chat message it is made from. */
+    messageId?: string;
 }
+
+/** What the form for a new task starts with. */
+export interface NewTaskForm {
+    /** The project's next ID. Empty when the latest one doesn't end in a number. */
+    taskId: string;
+    members: BaseUserInfo[];
+}
+
+/** The chat message a task was made from, as far as this person may know. */
+export type TaskSource =
+    | { isDeleted: true }
+    | { isDeleted?: false; canOpen: false }
+    | {
+          isDeleted?: false;
+          canOpen: true;
+          roomId: string;
+          messageId: string;
+          sender?: BaseUserInfo | null;
+          sentAt: string;
+          /** Only for a group. */
+          chatName?: string;
+      };
 
 export interface TaskPreview {
     _id: string;
@@ -60,4 +86,5 @@ export interface TaskDetails extends Task {
     createdAt: string;
     updatedAt: string;
     taskDescription: string;
+    source?: TaskSource;
 }

@@ -1,9 +1,10 @@
-import { MessageSquareCode } from "lucide-react";
+import { ChevronDown, Copy, Info, MessageSquareCode, Pencil, SquareCheck, Trash2 } from "lucide-react";
 import { AiIcon } from "../../constant/icons";
 import type { Message } from "../../constant/messages";
 import UserIcon from "../userIcon/usericon";
-import { DropDown } from "../../components/chat-window/drop-down";
-import { useState } from "react";
+import { MessageMenu, type MenuItem } from "../chat-window/MessageMenu";
+import { useLongPress } from "../chat-window/useLongPress";
+import { useRef, useState } from "react";
 import ReadMore from "./ReadMore";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 import DeleteConfirmation from "../Conformation/DeleteConformation";
@@ -13,6 +14,7 @@ import AttachmentBox from "./AttachmentBox";
 import CodeMessage from "./CodeMessage";
 import DialogueBox from "../dailogue-box/dialogueBox";
 import AiMessageDialog from "./AiMessageDialog";
+import TaskTag from "../message-task/TaskTag";
 
 interface MessageBoxProps {
     message: Message;
@@ -20,6 +22,11 @@ interface MessageBoxProps {
     onEditMessage: (msg: Message) => void;
     onRetry: (msg: Message) => void;
     onDiscard: (msg: Message) => void;
+    /** Whether this person may create tasks in any project. */
+    canCreateTasks: boolean;
+    onCreateTask: (msg: Message) => void;
+    onOpenTask: (taskId: string) => void;
+    isHighlighted?: boolean;
     showAvatar?: boolean;
 }
 
@@ -29,6 +36,10 @@ const MessageBox: React.FC<MessageBoxProps> = ({
     onEditMessage,
     onRetry,
     onDiscard,
+    canCreateTasks,
+    onCreateTask,
+    onOpenTask,
+    isHighlighted = false,
     showAvatar = true,
 }) => {
     const text = message.text ?? "";
@@ -55,6 +66,29 @@ const MessageBox: React.FC<MessageBoxProps> = ({
         closeDeleteModel();
     };
 
+    const [menuAnchor, setMenuAnchor] = useState<DOMRect | null>(null);
+    const arrowRef = useRef<HTMLButtonElement>(null);
+    const openMenu = () => setMenuAnchor(arrowRef.current?.getBoundingClientRect() ?? null);
+    const holdToOpen = useLongPress(openMenu);
+
+    const { task } = message;
+    const openableTask = task?.id;
+    const isOwn = align === "right" && !message.state;
+    const menuItems: MenuItem[] = [];
+    if (openableTask) {
+        menuItems.push({ label: "Open task", icon: SquareCheck, look: "main", onPress: () => onOpenTask(openableTask) });
+    } else if (!task && !message.state && canCreateTasks) {
+        menuItems.push({ label: "Create task", icon: SquareCheck, look: "main", onPress: () => onCreateTask(message) });
+    }
+    if (isOwn) menuItems.push({ label: "Message Info", icon: Info, onPress: () => {} });
+    if (text) menuItems.push({ label: "Copy", icon: Copy, onPress: handleCopy });
+    if (isOwn) {
+        menuItems.push(
+            { label: "Edit", icon: Pencil, onPress: () => onEditMessage(message) },
+            { label: "Delete", icon: Trash2, look: "danger", onPress: openDeleteModel },
+        );
+    }
+
     function getMessageStatus() {
         if (message.state) return message.state === "failed" ? "not sent" : "sending";
         if (message.readby?.length) return "seen";
@@ -71,16 +105,35 @@ const MessageBox: React.FC<MessageBoxProps> = ({
                 <div className="w-8 h-8" />
             )}
             <div className={`relative group`}>
-                <div className="absolute top-0 right-0 bg-blue-50 hover:bg-white w-6 h-6 pr-1 rounded-bl-lg opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-40">
-                    <DropDown
-                        copyMessage={handleCopy}
-                        openDeletemodel={openDeleteModel}
-                        onEdit={() => onEditMessage(message)}
-                        showOperations={align === "right" && !message.state}
+                {menuItems.length > 0 && (
+                    <button
+                        ref={arrowRef}
+                        type="button"
+                        aria-label="Message options"
+                        aria-haspopup="menu"
+                        aria-expanded={menuAnchor !== null}
+                        onClick={openMenu}
+                        className={`absolute top-0 right-0 size-6 pointer-coarse:size-9 centered bg-blue-50 hover:bg-white rounded-bl-lg group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-300 z-40 cursor-pointer ${
+                            menuAnchor ? "opacity-100" : "opacity-0"
+                        }`}
+                    >
+                        <ChevronDown />
+                    </button>
+                )}
+                {menuAnchor && (
+                    <MessageMenu
+                        items={menuItems}
+                        anchor={menuAnchor}
+                        sender={message.senderId}
+                        preview={text || (message.messageType === "voice" ? "Voice message" : "File")}
+                        onClose={() => setMenuAnchor(null)}
                     />
-                </div>
+                )}
                 <div
-                    className={`bg-white p-1 flex md:gap-1 lg:gap-3 flex-col rounded-lg md:rounded-2xl hover:bg-zinc-200 transition-transform max-w-66 md:max-w-100 lg:max-w-150 ${align === "right" ? (showAvatar ? "rounded-tr-none md:rounded-tr-none chat-message-before-element-2" : "rounded-tr-none md:rounded-tr-none") : showAvatar ? "rounded-tl-none md:rounded-tl-none chat-message-before-element" : "rounded-tl-none md:rounded-tl-none"}`}
+                    {...holdToOpen}
+                    // A phone has no hover, so a tap puts the focus here and shows the arrow.
+                    tabIndex={-1}
+                    className={`outline-none pointer-coarse:select-none [-webkit-touch-callout:none] ${isHighlighted ? "ring-3 ring-violet-600" : ""} bg-white p-1 flex md:gap-1 lg:gap-3 flex-col rounded-lg md:rounded-2xl hover:bg-zinc-200 transition-[box-shadow] duration-500 max-w-66 md:max-w-100 lg:max-w-150 ${align === "right" ? (showAvatar ? "rounded-tr-none md:rounded-tr-none chat-message-before-element-2" : "rounded-tr-none md:rounded-tr-none") : showAvatar ? "rounded-tl-none md:rounded-tl-none chat-message-before-element" : "rounded-tl-none md:rounded-tl-none"}`}
                 >
                     <div className="message break-words overflow-hidden">
                         <AttachmentBox files={message.files} />
@@ -117,6 +170,7 @@ const MessageBox: React.FC<MessageBoxProps> = ({
                         </span>
                     </div>
                 </div>
+                {task && <TaskTag task={task} align={align} onOpen={onOpenTask} />}
                 {message.state === "failed" && (
                     <div role="alert" className="mt-1 text-xs text-right text-red-600">
                         {message.failure}

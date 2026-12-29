@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { Message } from "../../constant/messages";
+import type { Message, MessageTask } from "../../constant/messages";
 import type { MessagePages } from "../../types/chat";
 
 // Loaded messages are in the cache under ["messages", roomId], page by page.
@@ -39,6 +39,10 @@ export const withText = (id: string, text: string) => (messages: Message[]) =>
     messages.map((message) => (message._id === id ? { ...message, text, isEdited: true } : message));
 
 export const without = (id: string) => (messages: Message[]) => messages.filter((message) => message._id !== id);
+
+/** Null when the task is gone. */
+export const withTask = (id: string, task: MessageTask | null) => (messages: Message[]) =>
+    messages.map((message) => (message._id === id ? { ...message, task } : message));
 
 export const readBy = (userId: string) => (messages: Message[]) =>
     messages.map((message) =>

@@ -71,6 +71,7 @@ Keys in use. Invalidate the one that a change affects:
 | `["projects"]` | Projects in the side bar |
 | `["project", id]`, `["previewTasks", id]` | One project, and its five most urgent tasks |
 | `["tasks", projectId, { page, limit, search, sort }]` | The task table. `["tasks", projectId]` covers all pages |
+| `["newTask", projectId]` | What the form for a new task starts with: the people and the next ID |
 | `["taskDetails", id]` | One task with comments |
 | `["chatList"]` | Chats |
 | `["messages", roomId]`, `["callLogs", roomId]` | An open chat, loaded page by page |
@@ -92,9 +93,17 @@ Personal tasks keep their data in `usePersonalTaskList` instead.
 | `useChatMessages` | Loads messages and calls, and listens for new ones |
 | `useSendMessage` | Sends, and keeps what wasn't sent |
 | `useEditMessage`, `useDeleteMessage` | In `useMessageActions.ts`. Shown at once, taken back when they fail |
+| `MessageMenu`, `useLongPress` | The options of a message, from its arrow or by holding a finger on it |
+| `useJumpToMessage` | Goes to one message: `/chat/:id?message=...`, made with `messageLink` |
 | `useTypingUsers`, `useTellTyping` | Who is writing |
 | `messageCache.ts` | The only place that changes the loaded messages |
 | `ChatHeader`, `ChatTimeline`, `MessageInput` | What you see, from top to bottom |
+
+## Tasks from messages
+
+Someone who manages a project can make a chat message into a task. The parts are in `src/components/message-task/`: the form (`CreateTaskDialog`), the tag under the message (`TaskTag`), the task beside the chat (`TaskPanel`) and the way back from a task to its message (`TaskSourceCard`, shown in `DetailedTaskView`). The form and the open task are in the address (`?createTask=<message>`, `?task=<task>`, read by `useTaskPanels`), so a phone's back button closes them.
+
+People in the chat and people in the project are often not the same. The server decides what each of them learns: `message.task.id` is null for someone who isn't in the project, and `task.source.canOpen` is false for someone who isn't in the chat. `message_task` tells an open chat that a message got a task or lost it.
 
 ## Group details
 

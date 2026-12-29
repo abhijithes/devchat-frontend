@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSounds } from "../../constant/audio-files";
-import type { Message } from "../../constant/messages";
+import type { Message, MessageTask } from "../../constant/messages";
 import { useCall } from "../../contexts/CallContext";
 import { useSocket } from "../../contexts/SocketBaseContext";
 import { getCallLogsByRoom } from "../../services/call-service";
 import { getMessages, markAsRead } from "../../services/chat-service";
 import type { CallLogPage, MessagePage } from "../../types/chat";
 import { getUserPublicInfo } from "../../utils/token";
-import { changeMessages, messagesKey, putMessage, readBy, withText, without } from "./messageCache";
+import { changeMessages, messagesKey, putMessage, readBy, withTask, withText, without } from "./messageCache";
 
 /** Pages are loaded newest first and shown oldest first. */
 const inOrder = <Page, Item>(pages: Page[] | undefined, itemsOf: (page: Page) => Item[]) =>
@@ -20,7 +20,7 @@ const useMessages = (roomId: string | undefined) => {
     const { socket } = useSocket();
     const [receiveSound] = useState(() => new Audio(MessageSounds.received));
 
-    const { data, isLoading, isFetchingNextPage, fetchNextPage, hasNextPage } = useInfiniteQuery({
+    const { data, isLoading, isFetchingNextPage, isFetchNextPageError, fetchNextPage, hasNextPage } = useInfiniteQuery({
         queryKey: messagesKey(roomId),
         queryFn: ({ pageParam }) => getMessages(roomId!, pageParam),
         initialPageParam: null as string | null,
@@ -52,21 +52,33 @@ const useMessages = (roomId: string | undefined) => {
         const onRead = ({ userId, roomId }: { userId: string; roomId: string }) =>
             changeMessages(queryClient, roomId, readBy(userId));
 
+        const onTask = ({ id, roomId, task }: { id: string; roomId: string; task: MessageTask | null }) =>
+            changeMessages(queryClient, roomId, withTask(id, task));
+
         socket.on("connect", markRead);
         socket.on("receive_message", onMessage);
         socket.on("message_updated", onUpdated);
         socket.on("message_deleted", onDeleted);
         socket.on("messages_read", onRead);
+        socket.on("message_task", onTask);
         return () => {
             socket.off("connect", markRead);
             socket.off("receive_message", onMessage);
             socket.off("message_updated", onUpdated);
             socket.off("message_deleted", onDeleted);
             socket.off("messages_read", onRead);
+            socket.off("message_task", onTask);
         };
     }, [socket, roomId, queryClient, receiveSound]);
 
-    return { messages, isLoading, isFetchingOlder: isFetchingNextPage, loadOlder: fetchNextPage, hasOlder: hasNextPage };
+    return {
+        messages,
+        isLoading,
+        isFetchingOlder: isFetchingNextPage,
+        hasOlderFailed: isFetchNextPageError,
+        loadOlder: fetchNextPage,
+        hasOlder: hasNextPage,
+    };
 };
 
 /** The calls of a chat, as far back as `since`. */

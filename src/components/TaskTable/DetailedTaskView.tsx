@@ -12,6 +12,7 @@ import {
     setTaskProgress,
 } from "../../services/task-service";
 import type { TaskComment } from "../../types/task";
+import TaskSourceCard from "../message-task/TaskSourceCard";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 import { Delete, EditDocument } from "@mui/icons-material";
 import Spinner from "../loaders/Spinner";
@@ -40,7 +41,7 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
     const queryClient = useQueryClient();
     const user = getUserPublicInfo();
 
-    const { data: ticket, isLoading } = useQuery({
+    const { data: ticket, isLoading, isError } = useQuery({
         queryKey: ["taskDetails", id],
         queryFn: () => getTaskDetails(id),
         enabled: !!id,
@@ -147,6 +148,13 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
     if (isLoading) {
         return <TicketDetailsSkeleton />;
     }
+    if (isError && !ticket) {
+        return (
+            <p className="py-10 text-center text-zinc-500">
+                This task can't be opened. It may have been deleted, or you are no longer in its project.
+            </p>
+        );
+    }
 
     return (
         <div className="pb-8 ">
@@ -155,7 +163,7 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
             <div className="flex items-top gap-3 mt-4">
                 <textarea
                     ref={descriptionRef}
-                    className={`flex-1 mt-2 text-zinc-500 h-auto w-[90%] py-2 px-3 focus:border border-zinc-300 rounded-md outline-none ${
+                    className={`flex-1 mt-2 text-zinc-500 h-auto field-sizing-content max-h-80 w-[90%] py-2 px-3 focus:border border-zinc-300 rounded-md outline-none ${
                         focusDescription ? "" : "resize-none"
                     }`}
                     value={description}
@@ -183,6 +191,7 @@ export const DetailedTaskView: React.FC<DetailedTaskViewProps> = ({ id }) => {
                     </button>
                 </div>
             )}
+            {ticket?.source && <TaskSourceCard source={ticket.source} />}
             <br />
             <div className="flex-left gap-3">
                 <div className={`bg-amber-400 w-3 h-3 rounded-sm`}></div>
