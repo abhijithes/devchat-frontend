@@ -1,9 +1,10 @@
-import { ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import ChatHeader from "../../components/chat-window/ChatHeader";
 import ChatTimeline from "../../components/chat-window/ChatTimeline";
+import FloatingButtons from "../../components/chat-window/FloatingButtons";
 import MessageInput, { type NewMessage } from "../../components/chat-window/MessageInput";
+import { distanceToBottom, NEAR_BOTTOM_PX } from "../../components/chat-window/scrolling";
 import TypingIndicator from "../../components/chat-window/TypingIndicator";
 import { useChatMessages } from "../../components/chat-window/useChatMessages";
 import { quoteOf } from "../../components/chat-window/messagePreview";
@@ -11,6 +12,7 @@ import { useJumpToMessage } from "../../components/chat-window/useJumpToMessage"
 import { useEditMessage } from "../../components/chat-window/useMessageActions";
 import { useSendMessage } from "../../components/chat-window/useSendMessage";
 import { useTypingUsers } from "../../components/chat-window/useTyping";
+import { useUnreadMention } from "../../components/chat-window/useUnreadMention";
 import { LeftMessageSkeleton, RightMessageSkeleton } from "../../components/chats/MessageSkeletons";
 import Spinner from "../../components/loaders/Spinner";
 import CreateTaskDialog from "../../components/message-task/CreateTaskDialog";
@@ -21,15 +23,12 @@ import { MessageSounds } from "../../constant/audio-files";
 import type { CallRecord, Message } from "../../constant/messages";
 import { useCall } from "../../contexts/CallContext";
 import { useUsersInChat } from "../../contexts/chatListContext";
+import { findMentions, mentionable } from "../../utils/mentions";
 import { prefersLessMotion } from "../../utils/motion";
 import { getUserPublicInfo } from "../../utils/token";
 
-// Someone reading older messages isn't pulled down when a new one arrives.
-const NEAR_BOTTOM_PX = 200;
 // Further up than this, a button leads back down.
 const AWAY_PX = 400;
-
-const distanceToBottom = (list: HTMLElement) => list.scrollHeight - list.scrollTop - list.clientHeight;
 
 const ChatWindow = () => {
     const { activeChat, onlineUsers } = useUsersInChat();
@@ -82,6 +81,8 @@ const ChatWindow = () => {
 
     // After the effect above, so that a link to one message wins over the newest one.
     const highlightedId = useJumpToMessage(roomId, chatMessages);
+    const unread = useUnreadMention(activeChat, messages, listRef);
+    const { people, canCallEveryone } = mentionable(activeChat, getUserPublicInfo()?.id);
 
     const canCreateTasks = useManagedProjects().length > 0;
     const panels = useTaskPanels();
@@ -91,6 +92,7 @@ const ChatWindow = () => {
     const handleScroll = async () => {
         const list = listRef.current;
         if (list) setIsAway(distanceToBottom(list) > AWAY_PX);
+        unread.look();
         if (!list || list.scrollTop !== 0 || !hasOlder || isFetchingOlder) return;
 
         const heightBefore = list.scrollHeight;
@@ -103,7 +105,8 @@ const ChatWindow = () => {
     const handleSend = (message: NewMessage) => {
         if (!roomId) return;
         isGoingDown.current = true;
-        send({ roomId, ...message, ...(replyingTo && { replyTo: replyingTo }) });
+        const mentions = message.messageType === "text" && findMentions(message.text, people, canCallEveryone);
+        send({ roomId, ...message, ...mentions, ...(replyingTo && { replyTo: replyingTo }) });
         setReplyingToId(null);
     };
 
@@ -124,10 +127,16 @@ const ChatWindow = () => {
             return old;
         }, { replace: true });
 
+    const goToMention = () => {
+        if (unread.mentionId) openMessage(unread.mentionId);
+        unread.clear();
+    };
+
     const goDown = () => bottomRef.current?.scrollIntoView({ behavior: prefersLessMotion() ? "auto" : "smooth" });
 
     const handleEdit = (text: string) => {
-        if (editing) editMessage({ id: editing._id, roomId: editing.roomId, text });
+        const mentions = editing?.messageType === "text" && findMentions(text, people, canCallEveryone);
+        if (editing) editMessage({ id: editing._id, roomId: editing.roomId, text, ...mentions });
         setEditing(null);
     };
 
@@ -205,16 +214,14 @@ const ChatWindow = () => {
                     replyingTo={replyingTo}
                     onCancelReply={() => setReplyingToId(null)}
                     onSend={handleSend}
+                    people={people}
+                    canCallEveryone={canCallEveryone}
                     above={
-                        isAway && (
-                            <button
-                                type="button"
-                                onClick={goDown}
-                                aria-label="To the newest message"
-                                className="size-11 centered rounded-full bg-white border border-zinc-300 shadow-lg text-zinc-600 hover:text-black transition-colors cursor-pointer animate-pop-in motion-reduce:animate-none"
-                            >
-                                <ChevronDown size={22} />
-                            </button>
+                        (unread.mentionId || isAway) && (
+                            <FloatingButtons
+                                onGoToMention={unread.mentionId ? goToMention : undefined}
+                                onGoDown={isAway ? goDown : undefined}
+                            />
                         )
                     }
                 />

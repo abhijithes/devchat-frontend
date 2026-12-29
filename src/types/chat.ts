@@ -13,6 +13,8 @@ export interface ChatsListType {
     admins?: string[];
     unreadCount: number;
     hasUnread: boolean;
+    /** The oldest unread message that mentions you. */
+    unreadMention?: string | null;
     name?: string;
     type?: "private" | "group";
     lastMessage?: { text?: string; senderId?: string; time?: string; messageId?: string };

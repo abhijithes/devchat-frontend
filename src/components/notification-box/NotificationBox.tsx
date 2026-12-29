@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import "./styles.css";
 import Spinner from "../loaders/Spinner";
+import MentionBadge from "../chats/MentionBadge";
 import UserIcon from "../userIcon/usericon";
 import { Delete } from "@mui/icons-material";
 import DeleteConfirmation from "../Conformation/DeleteConformation";
@@ -161,7 +162,7 @@ const NotificationBox = ({ style, ref, opened, closeNotificationBox }: Notificat
                 ) : (
                     <ul className="space-y-3.5  text-start px-5 mt-3 pb-5 ">
                         {shown.map((notification) => {
-                            const { _id, read, senderId: sender, navigationPath, message, timeStamp } = notification;
+                            const { _id, read, senderId: sender, navigationPath, message, detail, timeStamp } = notification;
                             return (
                                 <li
                                     key={_id}
@@ -179,16 +180,27 @@ const NotificationBox = ({ style, ref, opened, closeNotificationBox }: Notificat
                                         )}
                                     </div>
                                     <div className="mb-2 flex gap-2 items-center">
-                                        <UserIcon user={{ ...sender, firstName: sender.email }} style="w-8 h-8" />
+                                        <span className="relative shrink-0">
+                                            <UserIcon user={{ ...sender, firstName: sender.email }} style="w-8 h-8" />
+                                            {notification.type === "mention" && (
+                                                <MentionBadge className="absolute -right-1.5 -bottom-1 size-5 text-[11px] border-2 border-white pointer-events-none" />
+                                            )}
+                                        </span>
                                         <p className="text-xs">{sender.email}</p>
                                     </div>
                                     {navigationPath ? (
-                                        <Link to={appPath(navigationPath)} className="hover:border-b border-zinc-400">
+                                        <Link
+                                            to={appPath(navigationPath)}
+                                            // On a phone, the list covers the page it opens.
+                                            onClick={closeNotificationBox}
+                                            className="hover:border-b border-zinc-400"
+                                        >
                                             {message}
                                         </Link>
                                     ) : (
                                         <p>{message}</p>
                                     )}
+                                    {detail && <p className="mt-0.5 text-sm text-zinc-600 truncate">{detail}</p>}
                                     <div className="mt-4 flex items-center justify-between">
                                         <span className="text-xs text-gray-400">
                                             {new Date(timeStamp).toLocaleString()}

@@ -46,6 +46,10 @@ export interface Message {
     /** It was made into a task. The id is null for someone who isn't in the task's project. */
     task?: MessageTask | null;
     replyTo?: MessageQuote | null;
+    /** People the text names, as the name is written there. */
+    mentions?: { user: string; name: string }[];
+    /** A group admin wrote "@everyone". */
+    mentionsEveryone?: boolean;
     /** In the order they were given. */
     reactions?: Reaction[];
     /** The app's own name for a message until it is saved. */

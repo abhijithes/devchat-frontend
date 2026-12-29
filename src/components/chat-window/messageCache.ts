@@ -36,10 +36,12 @@ export const putMessage = (queryClient: QueryClient, message: Message) => {
     );
 };
 
+export type EditedText = Pick<Message, "text" | "mentions" | "mentionsEveryone">;
+
 /** Also in the answers that quote it. */
-export const withText = (id: string, text: string) => (messages: Message[]) =>
+export const withText = (id: string, { text, mentions, mentionsEveryone }: EditedText) => (messages: Message[]) =>
     messages.map((message) => {
-        if (message._id === id) return { ...message, text, isEdited: true };
+        if (message._id === id) return { ...message, text, mentions, mentionsEveryone, isEdited: true };
         return message.replyTo?._id === id ? { ...message, replyTo: { ...message.replyTo, text } } : message;
     });
 

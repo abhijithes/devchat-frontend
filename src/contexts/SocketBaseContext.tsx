@@ -90,10 +90,13 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
       }
 
       const { _id, email, profilePicture } = data.senderId;
-      showSnackBar(slug, "drop-notification", 4500, { _id, email, firstName: email, lastName: email, profilePicture }, navigationPath);
+      const sender = { _id, email, firstName: email, lastName: email, profilePicture };
+      const isMention = data.type === "mention";
+      if (isMention) showSnackBar(data.message, "mention", 5500, sender, navigationPath, data.detail);
+      else showSnackBar(slug, "drop-notification", 4500, sender, navigationPath);
 
       if (data.message.includes("task")) queryClient.invalidateQueries({ queryKey: ["taskDetails"] });
-      if (data.message.includes("message")) reloadChatList();
+      if (isMention || data.message.includes("message")) reloadChatList();
     };
 
     // A group was renamed, or its members changed. It may be one this person is new in or out of.

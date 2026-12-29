@@ -6,7 +6,7 @@ import { errorMessage } from "../../utils/error-message";
 import { getUserPublicInfo } from "../../utils/token";
 import { messagesKey, outboxKey, putMessage } from "./messageCache";
 
-type NewMessage = Pick<Message, "roomId" | "text" | "files" | "messageType" | "replyTo">;
+type NewMessage = Pick<Message, "roomId" | "text" | "files" | "messageType" | "replyTo" | "mentions" | "mentionsEveryone">;
 
 const newClientId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
