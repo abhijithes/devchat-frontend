@@ -1,6 +1,6 @@
-import { useEffect, useId } from "react";
-import { createPortal } from "react-dom";
+import { useId } from "react";
 import Avatar from "../userIcon/Avatar";
+import Overlay from "./Overlay";
 
 interface ConfirmDialogProps {
     /** Whose picture is shown: the person or the group. */
@@ -10,33 +10,24 @@ interface ConfirmDialogProps {
     text: string;
     /** Something that also happens, set apart from the text. */
     note?: string;
-    /** The word on the red button. */
+    /** The word on the button that does it. */
     action: string;
+    /** For something that takes nothing away. Otherwise the button is red. */
+    isHarmless?: boolean;
     isPending: boolean;
     onCancel: () => void;
     onConfirm: () => void;
 }
 
-/** Asks before someone is removed from a group or leaves it, and says what it means. */
-const ConfirmDialog = ({ name, picture, title, text, note, action, isPending, onCancel, onConfirm }: ConfirmDialogProps) => {
+/** Asks before a change to a group, and says what it means. */
+const ConfirmDialog = ({ name, picture, title, text, note, action, isHarmless, isPending, onCancel, onConfirm }: ConfirmDialogProps) => {
     const titleId = useId();
-
-    useEffect(() => {
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "Escape" && !isPending) onCancel();
-        };
-        document.addEventListener("keydown", handleKeyDown);
-        return () => document.removeEventListener("keydown", handleKeyDown);
-    }, [isPending, onCancel]);
-
-    // Outside the panel, so it covers the whole page
-    return createPortal(
-        <div onClick={() => !isPending && onCancel()} className="fixed inset-0 z-[1000] centered p-5 bg-overlay/50">
+    return (
+        <Overlay onClose={onCancel} locked={isPending} className="items-center p-5">
             <div
                 role="alertdialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
-                onClick={(event) => event.stopPropagation()}
                 className="w-full max-w-93 max-h-full overflow-y-auto p-6 rounded-2xl bg-white shadow-2xl"
             >
                 <Avatar name={name} picture={picture} style="size-14 text-xl mb-4" />
@@ -59,14 +50,17 @@ const ConfirmDialog = ({ name, picture, title, text, note, action, isPending, on
                         type="button"
                         onClick={onConfirm}
                         disabled={isPending}
-                        className="flex-1 py-2.5 rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors cursor-pointer disabled:opacity-40"
+                        className={`flex-1 disabled:opacity-40 ${
+                            isHarmless
+                                ? "!py-2.5 input-grad-btn"
+                                : "py-2.5 rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors cursor-pointer"
+                        }`}
                     >
                         {action}
                     </button>
                 </div>
             </div>
-        </div>,
-        document.body,
+        </Overlay>
     );
 };
 

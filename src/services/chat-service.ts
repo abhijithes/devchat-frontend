@@ -33,6 +33,14 @@ export const removeGroupMember = async (roomId: string, memberId: string): Promi
     await api.delete(endpoints.removeGroupMember(roomId), { data: { memberId } });
 };
 
+export const makeGroupAdmin = async (roomId: string, memberId: string): Promise<void> => {
+    await api.patch(endpoints.makeGroupAdmin(roomId), { memberId });
+};
+
+export const removeGroupAdmin = async (roomId: string, memberId: string): Promise<void> => {
+    await api.patch(endpoints.removeGroupAdmin(roomId), { memberId });
+};
+
 export const leaveGroup = async (roomId: string): Promise<void> => {
     await api.post(endpoints.leaveGroup(roomId));
 };

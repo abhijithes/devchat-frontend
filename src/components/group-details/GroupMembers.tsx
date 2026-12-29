@@ -3,20 +3,20 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { BaseUserInfo } from "../../constant/types";
 import { useUsersInChat } from "../../contexts/chatListContext";
-import { leaveGroup, removeGroupMember } from "../../services/chat-service";
+import { leaveGroup } from "../../services/chat-service";
 import type { ChatsListType } from "../../types/chat";
+import { fullName } from "../../utils/fullName";
 import { getUserPublicInfo } from "../../utils/token";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 import Avatar from "../userIcon/Avatar";
 import ConfirmDialog from "./ConfirmDialog";
 import GroupName from "./GroupName";
+import MemberActions from "./MemberActions";
 import MemberRow from "./MemberRow";
 import { useGroupChange } from "./useGroupChange";
 
 const ACTION = "w-full flex items-center gap-3.5 p-2 rounded-xl text-[15px] font-medium hover:bg-zinc-100 transition-colors cursor-pointer";
 const ACTION_ICON = "size-11 shrink-0 centered rounded-full";
-
-const fullName = ({ firstName, lastName }: BaseUserInfo) => `${firstName} ${lastName ?? ""}`.trim();
 
 /** What leaving means for the group, when it is more than one person less. */
 const leavingNote = (chat: ChatsListType, others: BaseUserInfo[], myId?: string) => {
@@ -30,7 +30,8 @@ const GroupMembers = ({ chat, onAdd }: { chat: ChatsListType; onAdd: () => void 
     const { onlineUsers } = useUsersInChat();
     const { showSnackBar } = useSnackBar();
     const navigate = useNavigate();
-    const [removing, setRemoving] = useState<BaseUserInfo | null>(null);
+    // The person whose options are open
+    const [chosenId, setChosenId] = useState<string | null>(null);
     const [isLeaving, setIsLeaving] = useState(false);
 
     const myId = getUserPublicInfo()?.id;
@@ -43,10 +44,9 @@ const GroupMembers = ({ chat, onAdd }: { chat: ChatsListType; onAdd: () => void 
     const rank = ({ _id }: BaseUserInfo) => (_id === myId ? 0 : isAdmin(_id) ? 1 : 2);
     const members = [...chat.allMembers].sort((a, b) => rank(a) - rank(b) || fullName(a).localeCompare(fullName(b)));
 
-    const removal = useGroupChange((member: BaseUserInfo) => removeGroupMember(chat.roomId, member._id), {
-        onSaved: (member) => showSnackBar(`${fullName(member)} was removed`, "info", 3000),
-        failed: "This person couldn't be removed. Please try again.",
-    });
+    // Closes by itself when someone else took this person out, or took your role.
+    const chosen = iAmAdmin ? others.find(({ _id }) => _id === chosenId) : undefined;
+
     const leaving = useGroupChange(() => leaveGroup(chat.roomId), {
         onSaved: () => {
             showSnackBar(`You left ${groupName}`, "info", 3000);
@@ -79,7 +79,7 @@ const GroupMembers = ({ chat, onAdd }: { chat: ChatsListType; onAdd: () => void 
                         isMe={member._id === myId}
                         isAdmin={isAdmin(member._id)}
                         isOnline={onlineUsers.includes(member._id)}
-                        onRemove={iAmAdmin && member._id !== myId ? () => setRemoving(member) : undefined}
+                        onOptions={iAmAdmin && member._id !== myId ? () => setChosenId(member._id) : undefined}
                     />
                 ))}
             </ul>
@@ -92,16 +92,13 @@ const GroupMembers = ({ chat, onAdd }: { chat: ChatsListType; onAdd: () => void 
                 Leave group
             </button>
 
-            {removing && (
-                <ConfirmDialog
-                    name={removing.firstName}
-                    picture={removing.profilePicture}
-                    title={`Remove ${fullName(removing)}?`}
-                    text="They will no longer see this group or its messages. You can add them again later."
-                    action="Remove"
-                    isPending={removal.isPending}
-                    onCancel={() => setRemoving(null)}
-                    onConfirm={() => removal.mutate(removing, { onSettled: () => setRemoving(null) })}
+            {chosen && (
+                <MemberActions
+                    key={chosen._id}
+                    roomId={chat.roomId}
+                    member={chosen}
+                    isAdmin={isAdmin(chosen._id)}
+                    onClose={() => setChosenId(null)}
                 />
             )}
             {isLeaving && (
