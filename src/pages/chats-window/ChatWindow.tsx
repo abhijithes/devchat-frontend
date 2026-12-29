@@ -204,7 +204,7 @@ const ChatWindow = () => {
             </div>
 
             {!activeChat ? null : activeChat.type !== "group" && activeChat.user.removed ? (
-                <p className="w-[98%] bg-white border border-zinc-300 rounded-2xl p-5 text-center text-sm text-zinc-500 absolute bottom-5 z-20">
+                <p className="inset-x-2 md:inset-x-0 bg-white border border-zinc-300 rounded-2xl p-5 text-center text-sm text-zinc-500 absolute bottom-5 z-20">
                     This person has removed their account. You can still read your messages.
                 </p>
             ) : (

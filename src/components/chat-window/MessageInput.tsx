@@ -149,7 +149,7 @@ const MessageInput = ({
     const hasInput = !!text.trim() || attachments.previews.length > 0;
 
     return (
-        <div className="w-[98%] h-max bg-white/90 backdrop-blur-2xl shadow-xl border border-zinc-300 rounded-2xl flex flex-col items-end p-5 absolute bottom-5 z-20">
+        <div className="inset-x-2 md:inset-x-0 h-max bg-white/90 backdrop-blur-2xl shadow-xl border border-zinc-300 rounded-2xl flex flex-col items-end p-5 absolute bottom-5 z-20">
             {isListOpen ? (
                 <MentionList
                     id={listId}

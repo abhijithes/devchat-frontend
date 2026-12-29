@@ -62,8 +62,8 @@ const DvcSideBar = ({ active, children, onClose, title }: DvcSideBarProps) => {
       ref={asideViewRef}
       // Out of sight, it is out of reach of the keyboard and screen readers too.
       inert={!active}
-      className={`w-full md:min-w-[30vw] md:w-[40vw] h-screen bg-white shadow-2xl py-8 fixed top-0 
-        ${active ? "right-0" : "-right-full"} 
+      className={`w-full md:min-w-[30vw] md:w-[40vw] h-screen bg-white py-8 fixed top-0 
+        ${active ? "right-0 shadow-2xl" : "-right-full"} 
         z-[999] ${isDragging ? "" : "transition-all duration-400"} `}
     >
       <div

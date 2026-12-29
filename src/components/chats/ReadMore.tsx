@@ -14,7 +14,7 @@ const ReadMore = ({ text, limit = 180, names }: ReadMoreProps) => {
 
     if (text.length <= limit) {
         return (
-            <span className="whitespace-pre-wrap break-words pl-1 md:pl-3 pt-1">
+            <span className="whitespace-pre-wrap break-words">
                 <MessageText text={text} names={names} />
             </span>
         );
@@ -23,7 +23,7 @@ const ReadMore = ({ text, limit = 180, names }: ReadMoreProps) => {
     const displayText = expanded ? text : text.slice(0, limit) + "...";
 
     return (
-        <span className="whitespace-pre-wrap break-words pl-1 md:pl-3 pt-1 block">
+        <span className="whitespace-pre-wrap break-words block">
             <MessageText text={displayText} names={names} />
 
             <button
