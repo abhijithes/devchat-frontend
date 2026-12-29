@@ -113,7 +113,7 @@ const MessageBox: React.FC<MessageBoxProps> = ({
                         aria-haspopup="menu"
                         aria-expanded={menuAnchor !== null}
                         onClick={openMenu}
-                        className={`absolute top-0 right-0 size-6 pointer-coarse:size-9 centered bg-blue-50 hover:bg-white rounded-bl-lg group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-300 z-40 cursor-pointer ${
+                        className={`absolute top-0 right-0 size-6 pointer-coarse:size-9 centered bg-blue-50 hover:bg-white rounded-bl-lg group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-300 z-40 cursor-pointer ${
                             menuAnchor ? "opacity-100" : "opacity-0"
                         }`}
                     >
@@ -131,7 +131,9 @@ const MessageBox: React.FC<MessageBoxProps> = ({
                 )}
                 <div
                     {...holdToOpen}
-                    className={`pointer-coarse:select-none [-webkit-touch-callout:none] ${isHighlighted ? "ring-3 ring-violet-600" : ""} bg-white p-1 flex md:gap-1 lg:gap-3 flex-col rounded-lg md:rounded-2xl hover:bg-zinc-200 transition-[box-shadow] duration-500 max-w-66 md:max-w-100 lg:max-w-150 ${align === "right" ? (showAvatar ? "rounded-tr-none md:rounded-tr-none chat-message-before-element-2" : "rounded-tr-none md:rounded-tr-none") : showAvatar ? "rounded-tl-none md:rounded-tl-none chat-message-before-element" : "rounded-tl-none md:rounded-tl-none"}`}
+                    // A phone has no hover, so a tap puts the focus here and shows the arrow.
+                    tabIndex={-1}
+                    className={`outline-none pointer-coarse:select-none [-webkit-touch-callout:none] ${isHighlighted ? "ring-3 ring-violet-600" : ""} bg-white p-1 flex md:gap-1 lg:gap-3 flex-col rounded-lg md:rounded-2xl hover:bg-zinc-200 transition-[box-shadow] duration-500 max-w-66 md:max-w-100 lg:max-w-150 ${align === "right" ? (showAvatar ? "rounded-tr-none md:rounded-tr-none chat-message-before-element-2" : "rounded-tr-none md:rounded-tr-none") : showAvatar ? "rounded-tl-none md:rounded-tl-none chat-message-before-element" : "rounded-tl-none md:rounded-tl-none"}`}
                 >
                     <div className="message break-words overflow-hidden">
                         <AttachmentBox files={message.files} />

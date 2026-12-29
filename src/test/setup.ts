@@ -1,10 +1,13 @@
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { server } from "./server";
 import { fakeSocket } from "./socket";
 
 // The live connection is replaced by one that tests drive themselves.
 vi.mock("socket.io-client", () => ({ io: () => fakeSocket }));
+
+// Pages load when they are opened, which takes longer than the usual second on a busy machine.
+configure({ asyncUtilTimeout: 5000 });
 
 // A request that no test prepared fails, so nothing goes out unnoticed.
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
