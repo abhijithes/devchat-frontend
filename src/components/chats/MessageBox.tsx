@@ -9,6 +9,8 @@ import { MessageMenu, type MenuItem } from "../chat-window/MessageMenu";
 import { previewOf } from "../chat-window/messagePreview";
 import { useDeleteMessage, useReact } from "../chat-window/useMessageActions";
 import { useMessageTouch } from "../chat-window/useMessageTouch";
+import GithubCard from "../github-cards/GithubCard";
+import { findGithubLink, withoutLink } from "../github-cards/githubLink";
 import DeleteConfirmation from "../Conformation/DeleteConformation";
 import TaskTag from "../message-task/TaskTag";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
@@ -56,6 +58,9 @@ const MessageBox: React.FC<MessageBoxProps> = ({
     showAvatar = true,
 }) => {
     const text = message.text ?? "";
+    // The first link to a pull request or an issue gets a card.
+    const link = message.messageType === "text" ? findGithubLink(text) : null;
+    const words = link ? withoutLink(text, link) : text;
     const { showSnackBar } = useSnackBar();
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const { mutate: deleteMessage, isPending: isDeleting } = useDeleteMessage();
@@ -177,21 +182,21 @@ const MessageBox: React.FC<MessageBoxProps> = ({
                         {...touch.handlers}
                         // A phone has no hover, so a tap puts the focus here and shows the arrow.
                         tabIndex={-1}
-                        className={`outline-none touch-pan-y pointer-coarse:select-none [-webkit-touch-callout:none] ${isHighlighted ? "ring-3 ring-violet-600" : ""} bg-white p-1 flex md:gap-1 lg:gap-3 flex-col rounded-lg md:rounded-2xl hover:bg-zinc-200 transition-[box-shadow] duration-500 max-w-[78vw] md:max-w-100 lg:max-w-150 ${message.replyTo ? "min-w-52" : ""} ${align === "right" ? (showAvatar ? "rounded-tr-none md:rounded-tr-none chat-message-before-element-2" : "rounded-tr-none md:rounded-tr-none") : showAvatar ? "rounded-tl-none md:rounded-tl-none chat-message-before-element" : "rounded-tl-none md:rounded-tl-none"}`}
+                        className={`outline-none touch-pan-y pointer-coarse:select-none [-webkit-touch-callout:none] ${isHighlighted ? "ring-3 ring-violet-600" : ""} bg-white p-1 flex md:gap-1 lg:gap-3 flex-col rounded-lg md:rounded-2xl hover:bg-zinc-200 transition-[box-shadow] duration-500 max-w-[78vw] md:max-w-100 lg:max-w-150 ${link ? "min-w-61 md:min-w-90" : message.replyTo ? "min-w-52" : ""} ${align === "right" ? (showAvatar ? "rounded-tr-none md:rounded-tr-none chat-message-before-element-2" : "rounded-tr-none md:rounded-tr-none") : showAvatar ? "rounded-tl-none md:rounded-tl-none chat-message-before-element" : "rounded-tl-none md:rounded-tl-none"}`}
                     >
                         <div className="message break-words overflow-hidden">
                             {message.replyTo && <QuoteInMessage quote={message.replyTo} onOpen={onOpenMessage} />}
                             <AttachmentBox files={message.files} />
                             {message.messageType === "code" && <CodeMessage content={text} />}
-                            {message.messageType === "text" ? (
-                                // The time stands at the end of the last line, when there is room.
+                            {message.messageType === "text" && (words || !link) && (
                                 <div className="pl-1 md:pl-3 pt-1">
-                                    <ReadMore text={text} limit={800} names={namesIn(message, getMyId())} />
-                                    {time}
+                                    <ReadMore text={words} limit={800} names={namesIn(message, getMyId())} />
+                                    {/* At the end of the last line, when there is room */}
+                                    {!link && time}
                                 </div>
-                            ) : (
-                                time
                             )}
+                            {link && <GithubCard link={link} />}
+                            {(link || message.messageType !== "text") && time}
                         </div>
                     </div>
                     <Reactions

@@ -87,6 +87,9 @@ export const endpoints = {
     setReaction: (id: string) => `${current_url}/message/reaction/${id}`,
     markAsRead: `${current_url}/message/markasread`,
 
+    // What a link to GitHub leads to
+    githubCard: `${current_url}/github/card`,
+
     // call endpoints
     getIceServers: `${current_url}/call/ice-servers`,
     createCallLog: `${current_url}/call/call-log`,

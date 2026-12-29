@@ -1,4 +1,5 @@
 import type { ChatsListType } from "../../types/chat";
+import { withShortLinks } from "../github-cards/githubLink";
 import Avatar from "../userIcon/Avatar";
 import MentionBadge from "./MentionBadge";
 
@@ -12,6 +13,8 @@ interface ChatRowProps {
 
 const nameOf = (chat: ChatsListType) =>
     chat.type === "private" ? `${chat.user.firstName} ${chat.user.lastName || ""}` : chat.name || "Group";
+
+const lastWordsOf = ({ lastMessage }: ChatsListType) => (lastMessage?.text && withShortLinks(lastMessage.text)) || "No messages yet";
 
 // The number goes when the chat is opened, and this with it.
 const isMentioned = (chat: ChatsListType) => chat.hasUnread && !!chat.unreadMention;
@@ -65,7 +68,7 @@ export const MobileChatRow = ({ chat, isOnline, isOpen, onOpen }: ChatRowProps) 
                 )}
             </div>
             <p className={`text-[13px] truncate ${chat.hasUnread ? "text-zinc-800 font-medium" : "text-zinc-500"}`}>
-                {chat.lastMessage?.text || "No messages yet"}
+                {lastWordsOf(chat)}
             </p>
         </div>
         {isMentioned(chat) && <MentionBadge label={MENTIONED} />}
@@ -86,7 +89,7 @@ export const ExpandedChatRow = ({ chat, isOnline, isOpen, onOpen }: ChatRowProps
         </div>
         <div className="flex-1 min-w-0 overflow-hidden">
             <p className="text-sm font-medium truncate">{nameOf(chat)}</p>
-            <p className="text-xs text-zinc-500 truncate">{chat.lastMessage?.text || "No messages yet"}</p>
+            <p className="text-xs text-zinc-500 truncate">{lastWordsOf(chat)}</p>
         </div>
         {isMentioned(chat) && <MentionBadge label={MENTIONED} />}
     </button>

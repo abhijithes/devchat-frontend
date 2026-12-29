@@ -77,6 +77,7 @@ Keys in use. Invalidate the one that a change affects:
 | `["messages", roomId]`, `["callLogs", roomId]` | An open chat, loaded page by page |
 | `["messageSearch", roomId or "all", words]` | What a search found, page by page |
 | `["outbox", roomId]` | Your messages that are on their way or weren't sent. Never loaded from the server |
+| `["githubCard", owner, repo, kind, number]` | What a link to GitHub leads to |
 | `["notifications"]` | Notifications |
 | `["user", id]` | Your own profile, with what is being typed into it |
 | `["publicProfile", id]` | A profile as others see it |
@@ -122,6 +123,10 @@ People in the chat and people in the project are often not the same. The server 
 Pressing a group's name in the chat opens `src/components/group-details/`: the members, and for admins renaming, adding, and a menu on each person (`MemberActions`) for making them an admin, taking that back, and removing them. `ChatLayout` shows it: over the chat on a phone, in place of the chat list on a wide screen. The address holds what is open (`?details=members` or `?details=add`, read by `useGroupDetails`), so a phone's back button closes it.
 
 Every change goes through `useGroupChange`, which loads `["chatList"]` again. The server tells everyone else in the group with `chat_list_changed`, and their app does the same. Someone who is taken out while the group is open goes back to the list. The panel only hides what a member may not do. The server decides.
+
+## GitHub cards
+
+The first link to a pull request or an issue in a message gets a card (`src/components/github-cards/`). `githubLink.ts` finds it, and writes it short everywhere else, such as "shop-app#214". The server asks GitHub and keeps the answer for ten minutes, so the app never talks to GitHub itself. It only sees what is public. Everything else gets a card with a lock, which still opens the link.
 
 ## Search
 

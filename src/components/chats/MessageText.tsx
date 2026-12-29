@@ -1,11 +1,32 @@
 import type { namesIn } from "../../utils/mentions";
 import { splitAtNames } from "../../utils/mentions";
+import { findGithubLink, shortName } from "../github-cards/githubLink";
 
 interface MessageTextProps {
     text: string;
     /** The people it mentions */
     names: ReturnType<typeof namesIn>;
 }
+
+/** One to a pull request or an issue is written short, such as "shop-app#214". */
+const Link = ({ address }: { address: string }) => {
+    const found = findGithubLink(address);
+    const github = found && address.startsWith(found.url) ? found : null;
+    const url = github?.url ?? address;
+    return (
+        <>
+            <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-blue-600 underline hover:text-blue-700 break-all"
+            >
+                {github ? shortName(github) : url}
+            </a>
+            {address.slice(url.length)}
+        </>
+    );
+};
 
 /** The words of a message, with its links and the names of people who are mentioned. */
 const MessageText = ({ text, names }: MessageTextProps) => {
@@ -14,15 +35,7 @@ const MessageText = ({ text, names }: MessageTextProps) => {
 
     return text.split(/(https?:\/\/[^\s]+)/g).map((part, index) =>
         /^https?:\/\//.test(part) ? (
-            <a
-                key={index}
-                href={part}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-blue-600 underline hover:text-blue-700 break-all"
-            >
-                {part}
-            </a>
+            <Link key={index} address={part} />
         ) : (
             <span key={index}>
                 {splitAtNames(part, names.map(({ name }) => name)).map((piece, position) =>
