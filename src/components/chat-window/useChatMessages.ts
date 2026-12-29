@@ -8,7 +8,7 @@ import { getCallLogsByRoom } from "../../services/call-service";
 import { getMessages, markAsRead } from "../../services/chat-service";
 import type { CallLogPage, MessagePage } from "../../types/chat";
 import { getUserPublicInfo } from "../../utils/token";
-import { changeMessages, messagesKey, putMessage, readBy, withReactions, withTask, withText, without } from "./messageCache";
+import { changeMessages, messagesKey, putMessage, readBy, withReactions, withTask, withText, without, type EditedText } from "./messageCache";
 
 /** Pages are loaded newest first and shown oldest first. */
 const inOrder = <Page, Item>(pages: Page[] | undefined, itemsOf: (page: Page) => Item[]) =>
@@ -34,7 +34,13 @@ const useMessages = (roomId: string | undefined) => {
         if (!roomId) return;
 
         const markRead = () => {
-            markAsRead(roomId).catch((err) => console.error("Could not mark the messages as read:", err));
+            markAsRead(roomId)
+                .then((hadMentions) => {
+                    if (!hadMentions) return;
+                    queryClient.invalidateQueries({ queryKey: ["notifications"] });
+                    queryClient.invalidateQueries({ queryKey: ["chatList"] });
+                })
+                .catch((err) => console.error("Could not mark the messages as read:", err));
         };
         markRead();
 
@@ -45,8 +51,8 @@ const useMessages = (roomId: string | undefined) => {
             receiveSound.play().catch((err) => console.error(err));
             markRead();
         };
-        const onUpdated = ({ id, text, roomId }: { id: string; text: string; roomId: string }) =>
-            changeMessages(queryClient, roomId, withText(id, text));
+        const onUpdated = ({ id, roomId, ...edited }: EditedText & { id: string; roomId: string }) =>
+            changeMessages(queryClient, roomId, withText(id, edited));
         const onDeleted = ({ _id, roomId }: { _id: string; roomId: string }) =>
             changeMessages(queryClient, roomId, without(_id));
         const onRead = ({ userId, roomId }: { userId: string; roomId: string }) =>

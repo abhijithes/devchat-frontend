@@ -8,6 +8,8 @@ type ShowSnackBar = (
     duration: number,
     user?: BaseUserInfo,
     navigationPath?: string,
+    /** A second line, for a mention */
+    detail?: string,
 ) => void;
 
 const SnackBarContext = createContext<{ showSnackBar: ShowSnackBar } | undefined>(undefined);
@@ -17,6 +19,7 @@ interface SnackParams {
     type: SnackType;
     user?: BaseUserInfo;
     navigationPath?: string;
+    detail?: string;
 }
 
 const SnackBarContextProvider = ({ children }: { children: ReactNode }) => {
@@ -24,8 +27,8 @@ const SnackBarContextProvider = ({ children }: { children: ReactNode }) => {
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
     // Never changes, so effects can name it without running again.
-    const showSnackBar = useCallback<ShowSnackBar>((message, type, duration, user, navigationPath) => {
-        setSnackContent({ message, type, user, navigationPath });
+    const showSnackBar = useCallback<ShowSnackBar>((message, type, duration, user, navigationPath, detail) => {
+        setSnackContent({ message, type, user, navigationPath, detail });
         // Without this, the time of the last message would also end this one.
         clearTimeout(timer.current);
         timer.current = setTimeout(() => setSnackContent(null), duration || 3000);

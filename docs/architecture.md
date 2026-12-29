@@ -97,6 +97,8 @@ Personal tasks keep their data in `usePersonalTaskList` instead.
 | `useMessageTouch` | Fingers on a message: `useLongPress` opens the menu, `useSwipeToReply` starts a reply |
 | `ReplyStrip`, `Quote` | The message that is being answered, above the field and in the answer |
 | `Reactions`, `ReactionPicker`, `WhoReacted` | The emojis under a message, picking one, and who chose which |
+| `useMentionList`, `MentionList`, `NamesInField` | The people to choose from after an `@`, and the color of their names while writing |
+| `useUnreadMention`, `FloatingButtons` | The round buttons above the field, to a mention and to the newest message |
 | `useJumpToMessage` | Goes to one message: `/chat/:id?message=...`, made with `messageLink` |
 | `useTypingUsers`, `useTellTyping` | Who is writing |
 | `messageCache.ts` | The only place that changes the loaded messages |
@@ -105,6 +107,8 @@ Personal tasks keep their data in `usePersonalTaskList` instead.
 A reply keeps only the id of the message it answers. The server looks up the words each time, and `messageCache.ts` does the same for live changes: an edit also changes the quotes of that message, and a delete leaves `isDeleted` in them. `quoteOf` makes the same quote from a loaded message, for the strip and for what is on its way.
 
 Each person has one reaction per message. `useReact` shows it at once, and the server's `message_reactions` then brings everyone's.
+
+**Mentions** are plain text: `@` and the whole name. The server decides who is mentioned, and sends `mentions` and `mentionsEveryone` with the message. `src/utils/mentions.ts` has the same rules, for the colors before it has answered. `unreadMention` of a chat is the oldest message that names you and is still unread. The chat list shows it as an `@`.
 
 ## Tasks from messages
 

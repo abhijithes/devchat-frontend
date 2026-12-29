@@ -1,15 +1,21 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, Send } from "lucide-react";
 import type { Message, MessageFile, MessageQuote } from "../../constant/messages";
+import type { BaseUserInfo } from "../../constant/types";
 import { useCall } from "../../contexts/CallContext";
 import { uploadFiles } from "../../services/upload-service";
+import { fullName } from "../../utils/fullName";
+import { EVERYONE, splitAtNames } from "../../utils/mentions";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 import { DropUpMenu } from "./drop-up";
 import { EmojiPicker } from "./EmojiPicker";
 import { FilePreview } from "./filePreview";
+import MentionList from "./MentionList";
+import NamesInField from "./NamesInField";
 import { QuickSettings } from "./Quick-settings";
 import ReplyStrip from "./ReplyStrip";
 import { useAttachments } from "./useAttachments";
+import { useMentionList } from "./useMentionList";
 import { useTellTyping } from "./useTyping";
 import VoiceRecorder from "./VoiceRecorder";
 
@@ -27,6 +33,9 @@ interface MessageInputProps {
     replyingTo: MessageQuote | null;
     onCancelReply: () => void;
     onSend: (message: NewMessage) => void;
+    /** Who can be mentioned: nobody in a private chat. */
+    people: BaseUserInfo[];
+    canCallEveryone: boolean;
     /** Floats above the box, at its right end. */
     above?: ReactNode;
 }
@@ -38,6 +47,8 @@ const MessageInput = ({
     replyingTo,
     onCancelReply,
     onSend,
+    people,
+    canCallEveryone,
     above,
 }: MessageInputProps) => {
     const { showSnackBar } = useSnackBar();
@@ -46,18 +57,25 @@ const MessageInput = ({
     const attachments = useAttachments();
 
     const textareaRef = useRef<HTMLTextAreaElement>(null);
-    const [hasText, setHasText] = useState(false);
+    const [text, setText] = useState("");
     const [messageType, setMessageType] = useState<"text" | "code">("text");
     const [isRecording, setIsRecording] = useState(false);
 
-    // The field keeps its own text, so writing doesn't render the chat again.
+    // The field keeps its own text. This is a copy, for the names in it and the send button.
     const refresh = () => {
         const field = textareaRef.current;
         if (!field) return;
         field.style.height = "auto";
         if (field.value) field.style.height = `${field.scrollHeight}px`;
-        setHasText(!!field.value.trim());
+        setText(field.value);
     };
+
+    const isCode = (editing?.messageType ?? messageType) === "code";
+    const mentions = useMentionList(textareaRef, isCode ? [] : people, !isCode && canCallEveryone, refresh);
+    const listId = useId();
+    const isListOpen = mentions.options.length > 0;
+    const parts = splitAtNames(text, isCode ? [] : [...people.map(fullName), ...(canCallEveryone ? [EVERYONE] : [])]);
+    const hasNames = parts.some(({ isName }) => isName);
 
     const wasEditing = useRef(false);
     useEffect(() => {
@@ -92,10 +110,12 @@ const MessageInput = ({
             attachments.clear();
         }
         field.value = "";
+        mentions.close();
         refresh();
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
+        if (mentions.handleKey(e)) return;
         if (e.key === "Escape" && replyingTo) {
             onCancelReply();
             return;
@@ -126,11 +146,22 @@ const MessageInput = ({
         }
     };
 
-    const hasInput = hasText || attachments.previews.length > 0;
+    const hasInput = !!text.trim() || attachments.previews.length > 0;
 
     return (
         <div className="w-[98%] h-max bg-white/90 backdrop-blur-2xl shadow-xl border border-zinc-300 rounded-2xl flex flex-col items-end p-5 absolute bottom-5 z-20">
-            {above && <div className="absolute right-1 bottom-full mb-2.5">{above}</div>}
+            {isListOpen ? (
+                <MentionList
+                    id={listId}
+                    query={mentions.query}
+                    options={mentions.options}
+                    active={mentions.active}
+                    memberCount={people.length + 1}
+                    onChoose={mentions.choose}
+                />
+            ) : (
+                above && <div className="absolute right-1 bottom-full mb-2.5">{above}</div>
+            )}
             <ReplyStrip quote={replyingTo} onCancel={onCancelReply} />
             {!isRecording && (
                 <FilePreview
@@ -142,16 +173,27 @@ const MessageInput = ({
             <div className="chat-input-btns flex w-full gap-2 items-end">
                 {!isRecording && (
                     <>
-                        <textarea
-                            ref={textareaRef}
-                            onInput={() => {
-                                refresh();
-                                tellTyping();
-                            }}
-                            className="w-full outline-none min-h-8 max-h-[30vh] resize-none bg-transparent scrollbar-hide text-black"
-                            placeholder="Add message..."
-                            onKeyDown={handleKeyDown}
-                        />
+                        <div className="relative flex w-full min-w-0">
+                            {hasNames && <NamesInField parts={parts} fieldRef={textareaRef} />}
+                            <textarea
+                                ref={textareaRef}
+                                onInput={() => {
+                                    refresh();
+                                    mentions.look();
+                                    tellTyping();
+                                }}
+                                onClick={mentions.look}
+                                onBlur={mentions.close}
+                                className={`relative w-full outline-none min-h-8 max-h-[30vh] resize-none bg-transparent no-scrollbar break-words caret-black ${
+                                    hasNames ? "text-transparent selection:bg-violet-600/30" : "text-black"
+                                }`}
+                                placeholder="Add message..."
+                                aria-autocomplete="list"
+                                aria-controls={isListOpen ? listId : undefined}
+                                aria-activedescendant={isListOpen ? `${listId}-${mentions.active}` : undefined}
+                                onKeyDown={handleKeyDown}
+                            />
+                        </div>
                         <div className="hidden md:block">
                             <EmojiPicker onEmojiSelect={insertEmoji} />
                         </div>

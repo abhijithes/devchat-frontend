@@ -1,6 +1,7 @@
 import { ChevronDown, Copy, Pencil, Reply, SquareCheck, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Message } from "../../constant/messages";
+import { namesIn } from "../../utils/mentions";
 import { getMyId } from "../../utils/token";
 import { useIsPhone } from "../../utils/useIsPhone";
 import type { PickedEmoji } from "../chat-window/landEmoji";
@@ -179,7 +180,7 @@ const MessageBox: React.FC<MessageBoxProps> = ({
                             {message.replyTo && <QuoteInMessage quote={message.replyTo} onOpen={onOpenMessage} />}
                             <AttachmentBox files={message.files} />
                             {message.messageType === "voice" ? null : message.messageType === "text" ? (
-                                <ReadMore text={text} limit={800} />
+                                <ReadMore text={text} limit={800} names={namesIn(message, getMyId())} />
                             ) : (
                                 <CodeMessage content={text} />
                             )}

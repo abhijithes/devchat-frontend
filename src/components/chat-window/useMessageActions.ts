@@ -5,7 +5,7 @@ import { deleteMessage, setReaction, updateMessage } from "../../services/chat-s
 import type { MessagePages } from "../../types/chat";
 import { getUserPublicInfo } from "../../utils/token";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
-import { changeMessages, messagesKey, withReaction, withText, without } from "./messageCache";
+import { changeMessages, messagesKey, withReaction, withText, without, type EditedText } from "./messageCache";
 
 /** Shows a change to a saved message at once, and takes it back when the server refuses it. */
 const useMessageChange = <Change extends { roomId: string }>(
@@ -38,11 +38,11 @@ const useMessageChange = <Change extends { roomId: string }>(
 
 export const useEditMessage = () => {
     const { socket } = useSocket();
-    return useMessageChange<{ id: string; text: string; roomId: string }>(
+    return useMessageChange<EditedText & { id: string; text: string; roomId: string }>(
         updateMessage,
-        ({ id, text }) => withText(id, text),
+        ({ id, ...edited }) => withText(id, edited),
         "The message couldn't be changed. Please try again.",
-        (change) => socket.emit("edit_message", change),
+        ({ id, text, roomId }) => socket.emit("edit_message", { id, text, roomId }),
     );
 };
 

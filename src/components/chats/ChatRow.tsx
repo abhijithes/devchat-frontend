@@ -1,5 +1,6 @@
 import type { ChatsListType } from "../../types/chat";
 import Avatar from "../userIcon/Avatar";
+import MentionBadge from "./MentionBadge";
 
 interface ChatRowProps {
     chat: ChatsListType;
@@ -11,6 +12,10 @@ interface ChatRowProps {
 
 const nameOf = (chat: ChatsListType) =>
     chat.type === "private" ? `${chat.user.firstName} ${chat.user.lastName || ""}` : chat.name || "Group";
+
+// The number goes when the chat is opened, and this with it.
+const isMentioned = (chat: ChatsListType) => chat.hasUnread && !!chat.unreadMention;
+const MENTIONED = "You were mentioned";
 
 /** The picture, with the number of unread messages and a dot for someone who is online. */
 const ChatAvatar = ({ chat, isOnline, style }: { chat: ChatsListType; isOnline: boolean; style: string }) => {
@@ -63,6 +68,7 @@ export const MobileChatRow = ({ chat, isOnline, isOpen, onOpen }: ChatRowProps) 
                 {chat.lastMessage?.text || "No messages yet"}
             </p>
         </div>
+        {isMentioned(chat) && <MentionBadge label={MENTIONED} />}
     </button>
 );
 
@@ -82,6 +88,7 @@ export const ExpandedChatRow = ({ chat, isOnline, isOpen, onOpen }: ChatRowProps
             <p className="text-sm font-medium truncate">{nameOf(chat)}</p>
             <p className="text-xs text-zinc-500 truncate">{chat.lastMessage?.text || "No messages yet"}</p>
         </div>
+        {isMentioned(chat) && <MentionBadge label={MENTIONED} />}
     </button>
 );
 
@@ -91,7 +98,7 @@ export const CollapsedChatRow = ({ chat, isOnline, isOpen, onOpen }: ChatRowProp
         type="button"
         onClick={onOpen}
         title={nameOf(chat)}
-        aria-label={nameOf(chat)}
+        aria-label={isMentioned(chat) ? `${nameOf(chat)}. ${MENTIONED}` : nameOf(chat)}
         className="w-max h-max mb-4 ml-5 p-[0.10px] flex justify-center shadow-xl rounded-full relative cursor-pointer"
     >
         <ChatAvatar
@@ -99,5 +106,8 @@ export const CollapsedChatRow = ({ chat, isOnline, isOpen, onOpen }: ChatRowProp
             isOnline={isOnline}
             style={`w-14 h-14 ${isOpen ? "ring-2 ring-zinc-400" : ""} active:ring-2 active:ring-violet-500 active:scale-95`}
         />
+        {isMentioned(chat) && (
+            <MentionBadge className="absolute -right-1 bottom-0 z-30 size-5.5 text-xs border-2 border-white" />
+        )}
     </button>
 );

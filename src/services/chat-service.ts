@@ -69,8 +69,10 @@ export const setReaction = async ({ id, emoji }: { id: string; emoji: string | n
     await api.put(endpoints.setReaction(id), { emoji });
 };
 
-export const markAsRead = async (roomId: string): Promise<void> => {
-    await api.patch(endpoints.markAsRead, { roomId });
+/** Answers whether there were mentions of you among them. */
+export const markAsRead = async (roomId: string): Promise<boolean> => {
+    const { data } = await api.patch<{ mentionsRead?: boolean }>(endpoints.markAsRead, { roomId });
+    return !!data.mentionsRead;
 };
 
 export const getMessages = async (roomId: string, cursor: string | null): Promise<MessagePage> => {
