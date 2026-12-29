@@ -81,7 +81,7 @@ const ChatLayout: React.FC = () => {
                     !isMobileView ? "hidden" : ""
                 }`}
             >
-                {!isEmpty && <SearchAllButton className="mx-4 mb-2" />}
+                <SearchAllButton className="mx-4 mb-2" />
                 <div className="flex-1 overflow-y-auto no-scrollbar">
                     {isEmpty && <EmptyChatList failed={isChatListError} />}
                     {isLoadingChats
@@ -113,9 +113,7 @@ const ChatLayout: React.FC = () => {
                     sidebarExpanded ? "w-80 md:pt-24 p-3" : "w-[6vw] md:pt-24"
                 }`}
             >
-                {!isEmpty && (
-                    <SearchAllButton isNarrow={!sidebarExpanded} className={sidebarExpanded ? "mb-2.5" : "ml-5 mb-4"} />
-                )}
+                <SearchAllButton isNarrow={!sidebarExpanded} className={sidebarExpanded ? "mb-2.5" : "ml-5 mb-4"} />
                 {/* Chat list */}
                 <div className="flex-1 overflow-y-auto no-scrollbar">
                     {isEmpty && <EmptyChatList failed={isChatListError} />}
