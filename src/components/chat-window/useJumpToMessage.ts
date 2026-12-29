@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
+import { prefersLessMotion } from "../../utils/motion";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 import type { useChatMessages } from "./useChatMessages";
 
@@ -25,21 +26,31 @@ export const useJumpToMessage = (roomId: string | undefined, chat: ReturnType<ty
     // Right after moving to another chat, the messages are still those of the last one.
     const isReady = !!roomId && (roomInAddress ?? roomId) === roomId && !isLoading;
 
+    // Gliding there only makes sense in messages that are already on the screen's page.
+    const hadToLoad = useRef(false);
+
     useEffect(() => {
-        if (!wanted || !isReady || isFetchingOlder) return;
+        if (!wanted) return;
+        if (!isReady || isFetchingOlder) {
+            hadToLoad.current = true;
+            return;
+        }
 
         const isLoaded = messages.some(({ _id }) => _id === wanted);
         if (!isLoaded && hasOlder && !hasOlderFailed && messages.length < MAX_MESSAGES) {
+            hadToLoad.current = true;
             loadOlder();
             return;
         }
 
         if (isLoaded) {
-            document.getElementById(`message-${wanted}`)?.scrollIntoView({ block: "center" });
+            const behavior = hadToLoad.current || prefersLessMotion() ? "auto" : "smooth";
+            document.getElementById(`message-${wanted}`)?.scrollIntoView({ block: "center", behavior });
             setHighlightedId(wanted);
         } else {
             showSnackBar("This message couldn't be found.", "info", 3000);
         }
+        hadToLoad.current = false;
         // Done, so loading the page again doesn't jump once more.
         setParams((old) => {
             old.delete("message");

@@ -1,8 +1,12 @@
 import { X, type LucideIcon } from "lucide-react";
+import { useState } from "react";
 import type { BaseUserInfo } from "../../constant/types";
 import { fullName } from "../../utils/fullName";
+import { useIsPhone } from "../../utils/useIsPhone";
 import Overlay from "../group-details/Overlay";
 import Avatar from "../userIcon/Avatar";
+import type { PickedEmoji } from "./landEmoji";
+import { ReactionPicker } from "./ReactionPicker";
 
 export interface MenuItem {
     label: string;
@@ -13,42 +17,77 @@ export interface MenuItem {
 }
 
 interface MessageMenuProps {
+    /** On a wide screen, the actions and the emojis have a button each. A phone shows both together. */
+    part: "actions" | "emojis";
     items: MenuItem[];
-    /** Where the arrow is that opened it. */
+    /** Missing while nobody can react, because the message isn't saved yet. */
+    reaction?: { mine?: string; onPick: (picked: PickedEmoji) => void };
+    /** What opened it */
     anchor: DOMRect;
+    align: "left" | "right";
     sender?: BaseUserInfo | null;
     preview: string;
     onClose: () => void;
 }
 
-const PHONE_WIDTH = 768;
-const WIDTH = 176;
 const ROW_HEIGHT = 40;
 const EDGE = 8;
+const SIZES = { actions: 184, emojis: 306, allEmojis: 352 };
 
-/** Below the arrow, or above it when there is no room, and never outside the window. */
-const placeFor = (anchor: DOMRect, rows: number) => {
-    const height = rows * ROW_HEIGHT + 2 * EDGE;
-    const left = Math.max(EDGE, Math.min(anchor.right, window.innerWidth - EDGE) - WIDTH);
-    const fitsBelow = anchor.bottom + height + EDGE <= window.innerHeight;
-    return { width: WIDTH, left, top: fitsBelow ? anchor.bottom + 4 : Math.max(EDGE, anchor.top - height - 4) };
+/** Below what opened it, or above when there is no room, and never outside the window. */
+const placeFor = (anchor: DOMRect, align: "left" | "right", width: number, height: number) => {
+    const wanted = align === "right" ? anchor.right - width : anchor.left;
+    const left = Math.max(EDGE, Math.min(wanted, window.innerWidth - EDGE - width));
+    const fitsBelow = anchor.bottom + height + EDGE + 6 <= window.innerHeight;
+    return { width, left, top: fitsBelow ? anchor.bottom + 6 : Math.max(EDGE, anchor.top - height - 6) };
 };
 
 /** What can be done with a message: at the bottom of a phone, and beside the message on a wide screen. */
-export const MessageMenu = ({ items, anchor, sender, preview, onClose }: MessageMenuProps) => {
+export const MessageMenu = ({ part, items, reaction, anchor, align, sender, preview, onClose }: MessageMenuProps) => {
+    const isPhone = useIsPhone();
+    const [isShowingAll, setIsShowingAll] = useState(false);
+
     const press = ({ onPress }: MenuItem) => {
         onClose();
         onPress();
     };
+    const emojis = reaction && (
+        <ReactionPicker
+            mine={reaction.mine}
+            isWide={!isPhone}
+            isShowingAll={isShowingAll}
+            onShowAll={() => setIsShowingAll(true)}
+            onPick={(picked) => {
+                onClose();
+                reaction.onPick(picked);
+            }}
+        />
+    );
 
-    if (window.innerWidth >= PHONE_WIDTH) {
+    if (!isPhone && part === "emojis") {
+        const width = isShowingAll ? SIZES.allEmojis : SIZES.emojis;
+        return (
+            <Overlay onClose={onClose} className="!bg-transparent">
+                <div
+                    style={placeFor(anchor, align, width, isShowingAll ? 370 : 54)}
+                    className={`absolute p-1.5 bg-white border border-zinc-200 shadow-xl animate-rise-in motion-reduce:animate-none ${
+                        isShowingAll ? "rounded-2xl" : "rounded-full"
+                    }`}
+                >
+                    {emojis}
+                </div>
+            </Overlay>
+        );
+    }
+
+    if (!isPhone) {
         return (
             <Overlay onClose={onClose} className="!bg-transparent">
                 <div
                     role="menu"
                     aria-label="Message options"
-                    style={placeFor(anchor, items.length)}
-                    className="absolute p-2 rounded-lg bg-white border border-zinc-200 shadow-xl text-sm"
+                    style={placeFor(anchor, align, SIZES.actions, items.length * ROW_HEIGHT + 18)}
+                    className="absolute p-2 rounded-xl bg-white border border-zinc-200 shadow-xl text-sm animate-rise-in motion-reduce:animate-none"
                 >
                     {items.map((item, index) => (
                         <button
@@ -58,7 +97,7 @@ export const MessageMenu = ({ items, anchor, sender, preview, onClose }: Message
                             autoFocus={index === 0}
                             onClick={() => press(item)}
                             className={`w-full h-10 px-2.5 flex items-center gap-2.5 rounded-lg transition-colors cursor-pointer ${
-                                item.look === "danger" ? "hover:bg-red-100 hover:text-red-500" : "hover:bg-zinc-100"
+                                item.look === "danger" ? "hover:bg-red-50 hover:text-red-600" : "hover:bg-zinc-100"
                             } ${item.look === "main" ? "font-medium text-violet-700" : ""}`}
                         >
                             <item.icon size={18} />
@@ -70,12 +109,13 @@ export const MessageMenu = ({ items, anchor, sender, preview, onClose }: Message
         );
     }
 
+    const isDanger = ({ look }: MenuItem) => look === "danger";
     return (
         <Overlay onClose={onClose} className="items-end">
             <div
                 role="menu"
                 aria-label="Message options"
-                className="w-full px-3 pt-4 pb-6 rounded-t-2xl bg-white shadow-2xl transition-transform duration-200 ease-out starting:translate-y-full motion-reduce:transition-none"
+                className="w-full px-3 pt-4 pb-5 rounded-t-2xl bg-white shadow-2xl transition-transform duration-[260ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] starting:translate-y-full motion-reduce:transition-none"
             >
                 <div className="flex items-center gap-3.5 px-2 pb-3">
                     <Avatar name={sender?.firstName} picture={sender?.profilePicture} style="size-11" />
@@ -92,26 +132,44 @@ export const MessageMenu = ({ items, anchor, sender, preview, onClose }: Message
                         <X size={22} />
                     </button>
                 </div>
-                {items.map((item) => (
-                    <button
-                        key={item.label}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => press(item)}
-                        className={`w-full flex items-center gap-3.5 p-2 rounded-xl font-medium text-left hover:bg-zinc-100 transition-colors cursor-pointer ${
-                            item.look === "main" ? "text-violet-700" : item.look === "danger" ? "text-red-600" : ""
-                        }`}
-                    >
-                        <span
-                            className={`size-11 shrink-0 centered rounded-full ${
-                                item.look === "main" ? "bg-violet-100" : item.look === "danger" ? "bg-red-50" : "bg-zinc-100"
-                            }`}
+                {emojis}
+                {!isShowingAll && (
+                    <div className="flex pt-4">
+                        {items.filter((item) => !isDanger(item)).map((item) => (
+                            <button
+                                key={item.label}
+                                type="button"
+                                role="menuitem"
+                                onClick={() => press(item)}
+                                className={`flex-1 py-1.5 flex flex-col items-center gap-1.5 rounded-xl text-[13px] font-medium active:bg-zinc-100 transition-colors cursor-pointer ${
+                                    item.look === "main" ? "text-violet-700" : ""
+                                }`}
+                            >
+                                <span
+                                    className={`size-11.5 centered rounded-full ${
+                                        item.look === "main" ? "bg-violet-100" : "bg-zinc-100 text-zinc-700"
+                                    }`}
+                                >
+                                    <item.icon size={20} />
+                                </span>
+                                {item.label}
+                            </button>
+                        ))}
+                    </div>
+                )}
+                {!isShowingAll &&
+                    items.filter(isDanger).map((item) => (
+                        <button
+                            key={item.label}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => press(item)}
+                            className="w-full min-h-11.5 mt-2 centered gap-2 rounded-xl text-[15px] font-medium text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                         >
-                            <item.icon size={20} />
-                        </span>
-                        {item.label}
-                    </button>
-                ))}
+                            <item.icon size={18} />
+                            {item.label}
+                        </button>
+                    ))}
             </div>
         </Overlay>
     );

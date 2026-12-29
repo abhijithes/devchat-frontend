@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, Send } from "lucide-react";
-import type { Message, MessageFile } from "../../constant/messages";
+import type { Message, MessageFile, MessageQuote } from "../../constant/messages";
 import { useCall } from "../../contexts/CallContext";
 import { uploadFiles } from "../../services/upload-service";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
@@ -8,6 +8,7 @@ import { DropUpMenu } from "./drop-up";
 import { EmojiPicker } from "./EmojiPicker";
 import { FilePreview } from "./filePreview";
 import { QuickSettings } from "./Quick-settings";
+import ReplyStrip from "./ReplyStrip";
 import { useAttachments } from "./useAttachments";
 import { useTellTyping } from "./useTyping";
 import VoiceRecorder from "./VoiceRecorder";
@@ -22,10 +23,23 @@ interface MessageInputProps {
     /** The message that is being changed. Its text is put into the field. */
     editing: Message | null;
     onEdit: (text: string) => void;
+    /** The message that is being answered. */
+    replyingTo: MessageQuote | null;
+    onCancelReply: () => void;
     onSend: (message: NewMessage) => void;
+    /** Floats above the box, at its right end. */
+    above?: ReactNode;
 }
 
-const MessageInput = ({ roomId, editing, onEdit, onSend }: MessageInputProps) => {
+const MessageInput = ({
+    roomId,
+    editing,
+    onEdit,
+    replyingTo,
+    onCancelReply,
+    onSend,
+    above,
+}: MessageInputProps) => {
     const { showSnackBar } = useSnackBar();
     const { state: callState } = useCall();
     const tellTyping = useTellTyping(roomId);
@@ -45,13 +59,25 @@ const MessageInput = ({ roomId, editing, onEdit, onSend }: MessageInputProps) =>
         setHasText(!!field.value.trim());
     };
 
+    const wasEditing = useRef(false);
     useEffect(() => {
         const field = textareaRef.current;
-        if (!editing || !field) return;
-        field.value = editing.text ?? "";
-        field.focus();
+        if (!field) return;
+        if (editing) {
+            field.value = editing.text ?? "";
+            field.focus();
+        } else if (wasEditing.current) {
+            // Given up for a reply: the old words aren't the answer.
+            field.value = "";
+        }
+        wasEditing.current = editing !== null;
         refresh();
     }, [editing]);
+
+    const replyId = replyingTo?._id;
+    useEffect(() => {
+        if (replyId) textareaRef.current?.focus();
+    }, [replyId]);
 
     const submit = () => {
         const field = textareaRef.current;
@@ -70,6 +96,10 @@ const MessageInput = ({ roomId, editing, onEdit, onSend }: MessageInputProps) =>
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === "Escape" && replyingTo) {
+            onCancelReply();
+            return;
+        }
         if (e.key !== "Enter" || e.shiftKey || window.innerWidth < PHONE_WIDTH) return;
         submit();
         e.preventDefault();
@@ -100,6 +130,8 @@ const MessageInput = ({ roomId, editing, onEdit, onSend }: MessageInputProps) =>
 
     return (
         <div className="w-[98%] h-max bg-white/90 backdrop-blur-2xl shadow-xl border border-zinc-300 rounded-2xl flex flex-col items-end p-5 absolute bottom-5 z-20">
+            {above && <div className="absolute right-1 bottom-full mb-2.5">{above}</div>}
+            <ReplyStrip quote={replyingTo} onCancel={onCancelReply} />
             {!isRecording && (
                 <FilePreview
                     files={attachments.previews}

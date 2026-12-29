@@ -14,6 +14,10 @@ interface ChatTimelineProps {
     outbox: Message[];
     calls: CallRecord[];
     myId?: string;
+    isGroup: boolean;
+    onReply: (message: Message) => void;
+    /** Goes to another message of this chat. */
+    onOpenMessage: (messageId: string) => void;
     onEditMessage: (message: Message) => void;
     onRetry: (message: Message) => void;
     onDiscard: (message: Message) => void;
@@ -46,7 +50,7 @@ const toTimeline = (messages: Message[], calls: CallRecord[], outbox: Message[])
 };
 
 /** Messages and calls together, from old to new. */
-const ChatTimeline = ({ messages, outbox, calls, myId, onRedial, highlightedId, ...messageActions }: ChatTimelineProps) => {
+const ChatTimeline = ({ messages, outbox, calls, myId, onRedial, highlightedId, ...rest }: ChatTimelineProps) => {
     const items = useMemo(() => toTimeline(messages, calls, outbox), [messages, calls, outbox]);
 
     return (
@@ -69,7 +73,7 @@ const ChatTimeline = ({ messages, outbox, calls, myId, onRedial, highlightedId, 
                             align={senderId === myId ? "right" : "left"}
                             showAvatar={previous?.type !== "message" || previous.message.senderId?._id !== senderId}
                             isHighlighted={item.message._id === highlightedId}
-                            {...messageActions}
+                            {...rest}
                         />
                     </div>
                 );

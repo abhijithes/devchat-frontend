@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSounds } from "../../constant/audio-files";
-import type { Message, MessageTask } from "../../constant/messages";
+import type { Message, MessageTask, Reaction } from "../../constant/messages";
 import { useCall } from "../../contexts/CallContext";
 import { useSocket } from "../../contexts/SocketBaseContext";
 import { getCallLogsByRoom } from "../../services/call-service";
 import { getMessages, markAsRead } from "../../services/chat-service";
 import type { CallLogPage, MessagePage } from "../../types/chat";
 import { getUserPublicInfo } from "../../utils/token";
-import { changeMessages, messagesKey, putMessage, readBy, withTask, withText, without } from "./messageCache";
+import { changeMessages, messagesKey, putMessage, readBy, withReactions, withTask, withText, without } from "./messageCache";
 
 /** Pages are loaded newest first and shown oldest first. */
 const inOrder = <Page, Item>(pages: Page[] | undefined, itemsOf: (page: Page) => Item[]) =>
@@ -55,12 +55,16 @@ const useMessages = (roomId: string | undefined) => {
         const onTask = ({ id, roomId, task }: { id: string; roomId: string; task: MessageTask | null }) =>
             changeMessages(queryClient, roomId, withTask(id, task));
 
+        const onReactions = ({ id, roomId, reactions }: { id: string; roomId: string; reactions: Reaction[] }) =>
+            changeMessages(queryClient, roomId, withReactions(id, reactions));
+
         socket.on("connect", markRead);
         socket.on("receive_message", onMessage);
         socket.on("message_updated", onUpdated);
         socket.on("message_deleted", onDeleted);
         socket.on("messages_read", onRead);
         socket.on("message_task", onTask);
+        socket.on("message_reactions", onReactions);
         return () => {
             socket.off("connect", markRead);
             socket.off("receive_message", onMessage);
@@ -68,6 +72,7 @@ const useMessages = (roomId: string | undefined) => {
             socket.off("message_deleted", onDeleted);
             socket.off("messages_read", onRead);
             socket.off("message_task", onTask);
+            socket.off("message_reactions", onReactions);
         };
     }, [socket, roomId, queryClient, receiveSound]);
 

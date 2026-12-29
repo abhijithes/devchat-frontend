@@ -83,6 +83,7 @@ export const endpoints = {
     sendMessage: `${current_url}/message/create`,
     updateMessage: (id: string) => `${current_url}/message/update/${id}`,
     deleteMessage: (id: string) => `${current_url}/message/delete/${id}`,
+    setReaction: (id: string) => `${current_url}/message/reaction/${id}`,
     markAsRead: `${current_url}/message/markasread`,
 
     // call endpoints

@@ -45,7 +45,10 @@ export const leaveGroup = async (roomId: string): Promise<void> => {
     await api.post(endpoints.leaveGroup(roomId));
 };
 
-type NewMessage = Pick<Message, "clientId" | "roomId" | "text" | "files" | "messageType">;
+type NewMessage = Pick<Message, "clientId" | "roomId" | "text" | "files" | "messageType"> & {
+    /** The id of the message it answers. */
+    replyTo?: string;
+};
 
 /** Answers the saved message. The server before December 2026 doesn't send it back. */
 export const sendMessage = async (message: NewMessage): Promise<Message | undefined> => {
@@ -59,6 +62,11 @@ export const updateMessage = async ({ id, text }: { id: string; text: string }):
 
 export const deleteMessage = async (id: string): Promise<void> => {
     await api.delete(endpoints.deleteMessage(id));
+};
+
+/** Puts your emoji on a message in place of the one before. Null takes it off. */
+export const setReaction = async ({ id, emoji }: { id: string; emoji: string | null }): Promise<void> => {
+    await api.put(endpoints.setReaction(id), { emoji });
 };
 
 export const markAsRead = async (roomId: string): Promise<void> => {

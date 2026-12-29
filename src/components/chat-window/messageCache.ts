@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { Message, MessageTask } from "../../constant/messages";
+import type { Message, MessageTask, Reaction } from "../../constant/messages";
+import type { BaseUserInfo } from "../../constant/types";
 import type { MessagePages } from "../../types/chat";
 
 // Loaded messages are in the cache under ["messages", roomId], page by page.
@@ -35,10 +36,29 @@ export const putMessage = (queryClient: QueryClient, message: Message) => {
     );
 };
 
+/** Also in the answers that quote it. */
 export const withText = (id: string, text: string) => (messages: Message[]) =>
-    messages.map((message) => (message._id === id ? { ...message, text, isEdited: true } : message));
+    messages.map((message) => {
+        if (message._id === id) return { ...message, text, isEdited: true };
+        return message.replyTo?._id === id ? { ...message, replyTo: { ...message.replyTo, text } } : message;
+    });
 
-export const without = (id: string) => (messages: Message[]) => messages.filter((message) => message._id !== id);
+/** The answers to it stay, without its words. */
+export const without = (id: string) => (messages: Message[]) =>
+    messages
+        .filter((message) => message._id !== id)
+        .map((message) => (message.replyTo?._id === id ? { ...message, replyTo: { _id: id, isDeleted: true } } : message));
+
+export const withReactions = (id: string, reactions: Reaction[]) => (messages: Message[]) =>
+    messages.map((message) => (message._id === id ? { ...message, reactions } : message));
+
+/** Someone's emoji in place of the one before, or none. */
+export const withReaction = (id: string, user: BaseUserInfo, emoji: string | null) => (messages: Message[]) =>
+    messages.map((message) => {
+        if (message._id !== id) return message;
+        const others = (message.reactions ?? []).filter((reaction) => reaction.user?._id !== user._id);
+        return { ...message, reactions: emoji ? [...others, { user, emoji }] : others };
+    });
 
 /** Null when the task is gone. */
 export const withTask = (id: string, task: MessageTask | null) => (messages: Message[]) =>

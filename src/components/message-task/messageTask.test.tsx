@@ -232,7 +232,7 @@ describe("a chat message and its task", () => {
         render();
         await options();
         await settle();
-        expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Copy"]);
+        expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Reply", "Copy"]);
     });
 
     it("is not offered twice, and opens from the menu", async () => {
@@ -252,7 +252,7 @@ describe("a chat message and its task", () => {
         expect(screen.queryByRole("button", { name: "Task created" })).toBeNull();
         await options();
         await settle();
-        expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Copy"]);
+        expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Reply", "Copy"]);
     });
 
     it("shows live when someone else creates or deletes it", async () => {

@@ -93,11 +93,18 @@ Personal tasks keep their data in `usePersonalTaskList` instead.
 | `useChatMessages` | Loads messages and calls, and listens for new ones |
 | `useSendMessage` | Sends, and keeps what wasn't sent |
 | `useEditMessage`, `useDeleteMessage` | In `useMessageActions.ts`. Shown at once, taken back when they fail |
-| `MessageMenu`, `useLongPress` | The options of a message, from its arrow or by holding a finger on it |
+| `MessageToolbar`, `MessageMenu` | What can be done with a message. On a wide screen: three buttons beside it. On a phone: one sheet with the emojis on top |
+| `useMessageTouch` | Fingers on a message: `useLongPress` opens the menu, `useSwipeToReply` starts a reply |
+| `ReplyStrip`, `Quote` | The message that is being answered, above the field and in the answer |
+| `Reactions`, `ReactionPicker`, `WhoReacted` | The emojis under a message, picking one, and who chose which |
 | `useJumpToMessage` | Goes to one message: `/chat/:id?message=...`, made with `messageLink` |
 | `useTypingUsers`, `useTellTyping` | Who is writing |
 | `messageCache.ts` | The only place that changes the loaded messages |
 | `ChatHeader`, `ChatTimeline`, `MessageInput` | What you see, from top to bottom |
+
+A reply keeps only the id of the message it answers. The server looks up the words each time, and `messageCache.ts` does the same for live changes: an edit also changes the quotes of that message, and a delete leaves `isDeleted` in them. `quoteOf` makes the same quote from a loaded message, for the strip and for what is on its way.
+
+Each person has one reaction per message. `useReact` shows it at once, and the server's `message_reactions` then brings everyone's.
 
 ## Tasks from messages
 

@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import ChatHeader from "../../components/chat-window/ChatHeader";
 import ChatTimeline from "../../components/chat-window/ChatTimeline";
 import MessageInput, { type NewMessage } from "../../components/chat-window/MessageInput";
 import TypingIndicator from "../../components/chat-window/TypingIndicator";
 import { useChatMessages } from "../../components/chat-window/useChatMessages";
+import { quoteOf } from "../../components/chat-window/messagePreview";
 import { useJumpToMessage } from "../../components/chat-window/useJumpToMessage";
 import { useEditMessage } from "../../components/chat-window/useMessageActions";
 import { useSendMessage } from "../../components/chat-window/useSendMessage";
@@ -18,10 +21,15 @@ import { MessageSounds } from "../../constant/audio-files";
 import type { CallRecord, Message } from "../../constant/messages";
 import { useCall } from "../../contexts/CallContext";
 import { useUsersInChat } from "../../contexts/chatListContext";
+import { prefersLessMotion } from "../../utils/motion";
 import { getUserPublicInfo } from "../../utils/token";
 
 // Someone reading older messages isn't pulled down when a new one arrives.
 const NEAR_BOTTOM_PX = 200;
+// Further up than this, a button leads back down.
+const AWAY_PX = 400;
+
+const distanceToBottom = (list: HTMLElement) => list.scrollHeight - list.scrollTop - list.clientHeight;
 
 const ChatWindow = () => {
     const { activeChat, onlineUsers } = useUsersInChat();
@@ -37,14 +45,25 @@ const ChatWindow = () => {
     });
     const { mutate: editMessage } = useEditMessage();
     const [editing, setEditing] = useState<Message | null>(null);
+    const [, setParams] = useSearchParams();
+
+    // Looked up each time, so its words are never old. When it is deleted, what was written stays.
+    const [replyingToId, setReplyingToId] = useState<string | null>(null);
+    const answered = messages.find(({ _id }) => _id === replyingToId);
+    const replyingTo = useMemo(() => (answered ? quoteOf(answered) : null), [answered]);
 
     const listRef = useRef<HTMLDivElement>(null);
     const bottomRef = useRef<HTMLDivElement>(null);
     const isFirstScroll = useRef(true);
+    // Set after sending, to go down to the new message from anywhere.
+    const isGoingDown = useRef(false);
+    const [isAway, setIsAway] = useState(false);
 
     useEffect(() => {
         isFirstScroll.current = true;
         setEditing(null);
+        setReplyingToId(null);
+        setIsAway(false);
     }, [roomId]);
 
     // To the newest message: at once when a chat opens, and after that only for someone who is near it
@@ -55,10 +74,11 @@ const ChatWindow = () => {
         if (isFirstScroll.current && (messages.length > 0 || calls.length > 0)) {
             bottomRef.current?.scrollIntoView();
             isFirstScroll.current = false;
-        } else if (list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_BOTTOM_PX) {
+        } else if (isGoingDown.current || distanceToBottom(list) < NEAR_BOTTOM_PX) {
+            isGoingDown.current = false;
             bottomRef.current?.scrollIntoView({ behavior: "smooth" });
         }
-    }, [messages, calls, outbox, typing]);
+    }, [messages, calls, outbox, typing, replyingToId]);
 
     // After the effect above, so that a link to one message wins over the newest one.
     const highlightedId = useJumpToMessage(roomId, chatMessages);
@@ -70,6 +90,7 @@ const ChatWindow = () => {
     // At the top, older messages are loaded above the ones that are in view.
     const handleScroll = async () => {
         const list = listRef.current;
+        if (list) setIsAway(distanceToBottom(list) > AWAY_PX);
         if (!list || list.scrollTop !== 0 || !hasOlder || isFetchingOlder) return;
 
         const heightBefore = list.scrollHeight;
@@ -80,8 +101,30 @@ const ChatWindow = () => {
     };
 
     const handleSend = (message: NewMessage) => {
-        if (roomId) send({ roomId, ...message });
+        if (!roomId) return;
+        isGoingDown.current = true;
+        send({ roomId, ...message, ...(replyingTo && { replyTo: replyingTo }) });
+        setReplyingToId(null);
     };
+
+    const handleReply = ({ _id }: Message) => {
+        setEditing(null);
+        setReplyingToId(_id);
+    };
+
+    const startEditing = (message: Message) => {
+        setReplyingToId(null);
+        setEditing(message);
+    };
+
+    // As in a link to it, which useJumpToMessage follows. A panel that is open stays.
+    const openMessage = (messageId: string) =>
+        setParams((old) => {
+            old.set("message", messageId);
+            return old;
+        }, { replace: true });
+
+    const goDown = () => bottomRef.current?.scrollIntoView({ behavior: prefersLessMotion() ? "auto" : "smooth" });
 
     const handleEdit = (text: string) => {
         if (editing) editMessage({ id: editing._id, roomId: editing.roomId, text });
@@ -104,7 +147,9 @@ const ChatWindow = () => {
 
             {/* Messages */}
             <div
-                className="w-full h-full px-2 sm:pr-5 sm:pl-0  overflow-auto flex flex-col mt-0 pt-8 pb-32"
+                className={`w-full h-full px-2 sm:pr-5 sm:pl-0 overflow-x-hidden overflow-y-auto flex flex-col mt-0 pt-8 ${
+                    replyingTo ? "pb-48" : "pb-32"
+                }`}
                 ref={listRef}
                 onScroll={handleScroll}
             >
@@ -131,7 +176,10 @@ const ChatWindow = () => {
                         outbox={outbox}
                         calls={calls}
                         myId={getUserPublicInfo()?.id}
-                        onEditMessage={setEditing}
+                        isGroup={activeChat?.type === "group"}
+                        onReply={handleReply}
+                        onOpenMessage={openMessage}
+                        onEditMessage={startEditing}
                         onRetry={retry}
                         onDiscard={discard}
                         onRedial={handleRedial}
@@ -150,7 +198,26 @@ const ChatWindow = () => {
                     This person has removed their account. You can still read your messages.
                 </p>
             ) : (
-                <MessageInput roomId={activeChat.roomId} editing={editing} onEdit={handleEdit} onSend={handleSend} />
+                <MessageInput
+                    roomId={activeChat.roomId}
+                    editing={editing}
+                    onEdit={handleEdit}
+                    replyingTo={replyingTo}
+                    onCancelReply={() => setReplyingToId(null)}
+                    onSend={handleSend}
+                    above={
+                        isAway && (
+                            <button
+                                type="button"
+                                onClick={goDown}
+                                aria-label="To the newest message"
+                                className="size-11 centered rounded-full bg-white border border-zinc-300 shadow-lg text-zinc-600 hover:text-black transition-colors cursor-pointer animate-pop-in motion-reduce:animate-none"
+                            >
+                                <ChevronDown size={22} />
+                            </button>
+                        )
+                    }
+                />
             )}
 
             {messageForTask && (
