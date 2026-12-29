@@ -6,7 +6,7 @@ import { errorMessage } from "../../utils/error-message";
 import { getUserPublicInfo } from "../../utils/token";
 import { messagesKey, outboxKey, putMessage } from "./messageCache";
 
-type NewMessage = Pick<Message, "roomId" | "text" | "files" | "messageType">;
+type NewMessage = Pick<Message, "roomId" | "text" | "files" | "messageType" | "replyTo">;
 
 const newClientId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
@@ -29,9 +29,16 @@ export const useSendMessage = (roomId: string | undefined, onSent: () => void) =
     const discard = (message: Message) => change(message, (old) => old.filter(({ _id }) => _id !== message._id));
 
     const deliver = async (message: Message) => {
-        const { clientId, text, files, messageType } = message;
+        const { clientId, text, files, messageType, replyTo } = message;
         try {
-            const saved = await sendMessage({ clientId, roomId: message.roomId, text, files, messageType });
+            const saved = await sendMessage({
+                clientId,
+                roomId: message.roomId,
+                text,
+                files,
+                messageType,
+                replyTo: replyTo?._id,
+            });
             if (saved) {
                 putMessage(queryClient, saved);
             } else {

@@ -1,17 +1,18 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Message } from "../../constant/messages";
 import { useSocket } from "../../contexts/SocketBaseContext";
-import { deleteMessage, updateMessage } from "../../services/chat-service";
+import { deleteMessage, setReaction, updateMessage } from "../../services/chat-service";
 import type { MessagePages } from "../../types/chat";
+import { getUserPublicInfo } from "../../utils/token";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
-import { changeMessages, messagesKey, withText, without } from "./messageCache";
+import { changeMessages, messagesKey, withReaction, withText, without } from "./messageCache";
 
 /** Shows a change to a saved message at once, and takes it back when the server refuses it. */
 const useMessageChange = <Change extends { roomId: string }>(
     save: (change: Change) => Promise<void>,
     apply: (change: Change) => (messages: Message[]) => Message[],
     failed: string,
-    onSuccess: (change: Change) => void,
+    onSuccess?: (change: Change) => void,
 ) => {
     const queryClient = useQueryClient();
     const { showSnackBar } = useSnackBar();
@@ -28,7 +29,7 @@ const useMessageChange = <Change extends { roomId: string }>(
             if (before) queryClient.setQueryData(messagesKey(roomId), before);
             showSnackBar(failed, "error", 3000);
         },
-        onSuccess: (_data, change) => onSuccess(change),
+        onSuccess: (_data, change) => onSuccess?.(change),
     });
 };
 
@@ -58,3 +59,14 @@ export const useDeleteMessage = () => {
         },
     );
 };
+
+/** Your emoji on a message. Null takes it off. */
+export const useReact = () =>
+    useMessageChange<{ id: string; emoji: string | null; roomId: string }>(
+        setReaction,
+        ({ id, emoji }) => {
+            const me = getUserPublicInfo();
+            return me ? withReaction(id, { ...me, _id: me.id }, emoji) : (messages) => messages;
+        },
+        "Your reaction couldn't be saved. Please try again.",
+    );

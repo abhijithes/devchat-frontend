@@ -13,6 +13,26 @@ export interface MessageTask {
     id: string | null;
 }
 
+/** The message that another one answers, as it is now. */
+export interface MessageQuote {
+    _id: string;
+    /** Then there is nothing else. */
+    isDeleted?: boolean;
+    senderId?: BaseUserInfo | null;
+    /** Only the beginning. */
+    text?: string;
+    messageType?: Message["messageType"];
+    /** Only the first one. */
+    files?: MessageFile[];
+}
+
+/** Each person has one per message. */
+export interface Reaction {
+    /** Missing when the account was deleted by hand. */
+    user?: BaseUserInfo | null;
+    emoji: string;
+}
+
 export interface Message {
     _id: string;
     roomId: string; // Chat ID
@@ -25,6 +45,9 @@ export interface Message {
     messageType: "text" | "code" | "voice";
     /** It was made into a task. The id is null for someone who isn't in the task's project. */
     task?: MessageTask | null;
+    replyTo?: MessageQuote | null;
+    /** In the order they were given. */
+    reactions?: Reaction[];
     /** The app's own name for a message until it is saved. */
     clientId?: string;
     /** Only while the server doesn't have the message. */
