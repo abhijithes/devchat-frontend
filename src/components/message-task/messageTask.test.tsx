@@ -148,7 +148,7 @@ describe("a chat message and its task", () => {
         await userEvent.click(createButton());
 
         await screen.findByText("WEB-15 was created in Site");
-        expect(screen.queryByRole("dialog", { name: "Create task" })).toBeNull();
+        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Create task" })).toBeNull());
         expect(saved).toEqual([
             [
                 "p-site",
