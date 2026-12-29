@@ -98,7 +98,7 @@ Personal tasks keep their data in `usePersonalTaskList` instead.
 
 ## Group details
 
-Pressing a group's name in the chat opens `src/components/group-details/`: the members, and for admins renaming, adding and removing. `ChatLayout` shows it: over the chat on a phone, in place of the chat list on a wide screen. The address holds what is open (`?details=members` or `?details=add`, read by `useGroupDetails`), so a phone's back button closes it.
+Pressing a group's name in the chat opens `src/components/group-details/`: the members, and for admins renaming, adding, and a menu on each person (`MemberActions`) for making them an admin, taking that back, and removing them. `ChatLayout` shows it: over the chat on a phone, in place of the chat list on a wide screen. The address holds what is open (`?details=members` or `?details=add`, read by `useGroupDetails`), so a phone's back button closes it.
 
 Every change goes through `useGroupChange`, which loads `["chatList"]` again. The server tells everyone else in the group with `chat_list_changed`, and their app does the same. Someone who is taken out while the group is open goes back to the list. The panel only hides what a member may not do. The server decides.
 

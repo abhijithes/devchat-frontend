@@ -92,6 +92,13 @@ describe("the details of a group", () => {
                 group.members = [cara, asha];
                 return HttpResponse.json({});
             }),
+            http.patch(`${base}/:change`, async ({ request, params }) => {
+                const { memberId } = (await request.json()) as { memberId: string };
+                requests.push([params.change, memberId]);
+                group.admins =
+                    params.change === "make-admin" ? [...group.admins, memberId] : group.admins.filter((id) => id !== memberId);
+                return HttpResponse.json({});
+            }),
             http.post(`${base}/leave`, () => {
                 requests.push("leave");
                 isListed = false;
@@ -117,7 +124,7 @@ describe("the details of a group", () => {
         group.admins = ["u-ben"];
         const details = await openPanel();
         expect(details.getByText("Ben Roy").parentElement?.textContent).toBe("Ben RoyAdmin");
-        for (const name of ["Edit the group name", "Add people", /^Remove/]) {
+        for (const name of ["Edit the group name", "Add people", /^Options/]) {
             expect(details.queryByRole("button", { name })).toBeNull();
         }
         await press("Leave group", details);
@@ -169,18 +176,74 @@ describe("the details of a group", () => {
 
     it("ask an admin before removing someone", async () => {
         const details = await openPanel();
-        await press("Remove Ben Roy", details);
+        const choose = async (option: string) => {
+            await press("Options for Ben Roy", details);
+            await press(option, within(screen.getByRole("dialog", { name: "Options for Ben Roy" })));
+        };
+        await choose("Remove from group");
         const dialog = within(screen.getByRole("alertdialog", { name: "Remove Ben Roy?" }));
         await press("Cancel", dialog);
         expect(screen.queryByRole("alertdialog")).toBeNull();
         expect(requests).toEqual([]);
 
-        await press("Remove Ben Roy", details);
+        await choose("Remove from group");
         await press("Remove", within(screen.getByRole("alertdialog")));
         await screen.findByText("Ben Roy was removed");
         await waitFor(() => expect(details.queryByText("Ben Roy")).toBeNull());
         expect(requests).toEqual([{ memberId: "u-ben" }]);
         expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
+    it("let an admin make someone an admin, and take it back", async () => {
+        const details = await openPanel();
+        const role = () => details.getByText("Ben Roy").parentElement?.textContent;
+        const choose = async (option: string, question: string, answer: string) => {
+            await press("Options for Ben Roy", details);
+            await press(option);
+            await press(answer, within(screen.getByRole("alertdialog", { name: question })));
+        };
+        expect(role()).toBe("Ben Roy");
+
+        await choose("Make admin", "Make Ben Roy an admin?", "Make admin");
+        await screen.findByText("Ben Roy is now an admin");
+        await waitFor(() => expect(role()).toBe("Ben RoyAdmin"));
+
+        // With two admins, nobody has to take over.
+        await press("Leave group", details);
+        expect(screen.getByRole("alertdialog").textContent).not.toMatch(/become the admin/);
+        await press("Cancel");
+
+        await choose("Remove as admin", "Remove Ben Roy as admin?", "Remove");
+        await screen.findByText("Ben Roy is no longer an admin");
+        await waitFor(() => expect(role()).toBe("Ben Roy"));
+        expect(requests).toEqual([
+            ["make-admin", "u-ben"],
+            ["remove-admin", "u-ben"],
+        ]);
+    });
+
+    it("say why when a change is refused, and close the question", async () => {
+        server.use(
+            http.patch(`${API}/chat/room-g/make-admin`, () =>
+                HttpResponse.json({ message: "Someone else changed this at the same time." }, { status: 409 })
+            )
+        );
+        const details = await openPanel();
+        await press("Options for Cara Lee", details);
+        await press("Make admin");
+        await press("Make admin", within(screen.getByRole("alertdialog")));
+        await screen.findByText("Someone else changed this at the same time.");
+        expect(screen.queryByRole("alertdialog")).toBeNull();
+    });
+
+    it("close the options when someone takes your own role", async () => {
+        const details = await openPanel();
+        await press("Options for Ben Roy", details);
+        group.admins = ["u-cara"];
+        fakeSocket.receive("chat_list_changed", { roomId: "room-g" });
+        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Options for Ben Roy" })).toBeNull());
+        expect(details.queryByRole("button", { name: /^Options/ })).toBeNull();
+        expect(details.getByRole("button", { name: "Leave group" })).toBeTruthy();
     });
 
     it("say who becomes admin when the only one leaves, and go back to the list", async () => {
