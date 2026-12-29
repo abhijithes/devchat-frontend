@@ -18,7 +18,7 @@ interface SearchResultProps {
 const DAY_MS = 86_400_000;
 
 /** The time today, the weekday this week, and the date before that */
-const whenOf = (date: string) => {
+const whenOf = (date: string | Date) => {
     const sent = new Date(date);
     const midnight = new Date().setHours(0, 0, 0, 0);
     if (sent.getTime() >= midnight) return sent.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
