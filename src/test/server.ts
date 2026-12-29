@@ -6,6 +6,7 @@ export const API = "http://api.test/api";
 // What the app asks for on every page. A test adds its own answers with server.use(...).
 export const server = setupServer(
     http.get(`${API}/chat/chat-list`, () => HttpResponse.json({ chats: [] })),
+    http.get(`${API}/projects/projectNames`, () => HttpResponse.json({ projects: [], assignedProjects: [] })),
     http.get(`${API}/notifications/`, () => HttpResponse.json({ notifications: [] })),
     http.get(`${API}/call/call-log/:roomId`, () => HttpResponse.json({ callLogs: [], nextCursor: null, hasMore: false })),
     http.patch(`${API}/message/markasread`, () => HttpResponse.json({ success: true, updated: [] }))

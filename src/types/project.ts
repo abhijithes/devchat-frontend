@@ -40,9 +40,16 @@ export interface Project {
     userRole?: UserRole;
 }
 
+export interface ProjectName {
+    _id: string;
+    name: string;
+    /** What this person is in it. Missing on servers before December 29, 2026. */
+    role?: UserRole;
+}
+
 export interface ProjectNames {
-    projects: { _id: string; name: string }[];
-    assignedProjects: { _id: string; name: string }[];
+    projects: ProjectName[];
+    assignedProjects: ProjectName[];
 }
 
 export interface NewProject {

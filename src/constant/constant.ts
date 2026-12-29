@@ -44,6 +44,7 @@ export const endpoints = {
 
     // New Task routes
     createTask: (projectId: string) => `${current_url}/tickets/projects/${projectId}/tasks`,
+    newTaskForm: (projectId: string) => `${current_url}/tickets/projects/${projectId}/tasks/new`,
     getTasks: (projectId: string, page: number, limit: number, query: string, sortfield: string) =>
         `${current_url}/tickets/projects/${projectId}/tasks/search?page=${page}&limit=${limit}&searchQuery=${encodeURIComponent(query)}&sortField=${sortfield}`,
     updateTask: (projectId: string, taskId: string) => `${current_url}/tickets/projects/${projectId}/tasks/${taskId}`,

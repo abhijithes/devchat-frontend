@@ -1,6 +1,6 @@
 import { endpoints } from "../constant/constant";
 import type { StoredDocument } from "../types/project";
-import type { TaskDetails, TaskInput, TaskPage } from "../types/task";
+import type { NewTaskForm, TaskDetails, TaskInput, TaskPage } from "../types/task";
 import api from "../utils/axios";
 
 export interface TaskQuery {
@@ -15,8 +15,15 @@ export const getTasks = async (projectId: string, { page, limit, search, sort }:
     return data;
 };
 
-export const createTask = async (projectId: string, task: TaskInput): Promise<void> => {
-    await api.post(endpoints.createTask(projectId), task);
+export const getNewTaskForm = async (projectId: string): Promise<NewTaskForm> => {
+    const { data } = await api.get<NewTaskForm>(endpoints.newTaskForm(projectId));
+    return data;
+};
+
+/** Answers the id of the new task. */
+export const createTask = async (projectId: string, task: TaskInput): Promise<string> => {
+    const { data } = await api.post<{ task: { _id: string } }>(endpoints.createTask(projectId), task);
+    return data.task._id;
 };
 
 export const updateTask = async (projectId: string, id: string, task: TaskInput): Promise<void> => {

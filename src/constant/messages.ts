@@ -9,6 +9,10 @@ export interface MessageFile {
     waveform?: number[];
 }
 
+export interface MessageTask {
+    id: string | null;
+}
+
 export interface Message {
     _id: string;
     roomId: string; // Chat ID
@@ -19,6 +23,8 @@ export interface Message {
     readby?: string[];
     isEdited?: boolean;
     messageType: "text" | "code" | "voice";
+    /** It was made into a task. The id is null for someone who isn't in the task's project. */
+    task?: MessageTask | null;
     /** The app's own name for a message until it is saved. */
     clientId?: string;
     /** Only while the server doesn't have the message. */

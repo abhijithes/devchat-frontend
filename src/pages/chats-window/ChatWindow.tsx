@@ -4,11 +4,16 @@ import ChatTimeline from "../../components/chat-window/ChatTimeline";
 import MessageInput, { type NewMessage } from "../../components/chat-window/MessageInput";
 import TypingIndicator from "../../components/chat-window/TypingIndicator";
 import { useChatMessages } from "../../components/chat-window/useChatMessages";
+import { useJumpToMessage } from "../../components/chat-window/useJumpToMessage";
 import { useEditMessage } from "../../components/chat-window/useMessageActions";
 import { useSendMessage } from "../../components/chat-window/useSendMessage";
 import { useTypingUsers } from "../../components/chat-window/useTyping";
 import { LeftMessageSkeleton, RightMessageSkeleton } from "../../components/chats/MessageSkeletons";
 import Spinner from "../../components/loaders/Spinner";
+import CreateTaskDialog from "../../components/message-task/CreateTaskDialog";
+import TaskPanel from "../../components/message-task/TaskPanel";
+import { useManagedProjects } from "../../components/message-task/useManagedProjects";
+import { useTaskPanels } from "../../components/message-task/useTaskPanels";
 import { MessageSounds } from "../../constant/audio-files";
 import type { CallRecord, Message } from "../../constant/messages";
 import { useCall } from "../../contexts/CallContext";
@@ -23,7 +28,8 @@ const ChatWindow = () => {
     const roomId = activeChat?.roomId;
     const { startCall } = useCall();
 
-    const { messages, calls, isLoading, isFetchingOlder, hasOlder, loadOlder } = useChatMessages(roomId);
+    const chatMessages = useChatMessages(roomId);
+    const { messages, calls, isLoading, isFetchingOlder, hasOlder, loadOlder } = chatMessages;
     const typing = useTypingUsers(roomId);
     const [sendSound] = useState(() => new Audio(MessageSounds.sent));
     const { outbox, send, retry, discard } = useSendMessage(roomId, () => {
@@ -53,6 +59,13 @@ const ChatWindow = () => {
             bottomRef.current?.scrollIntoView({ behavior: "smooth" });
         }
     }, [messages, calls, outbox, typing]);
+
+    // After the effect above, so that a link to one message wins over the newest one.
+    const highlightedId = useJumpToMessage(roomId, chatMessages);
+
+    const canCreateTasks = useManagedProjects().length > 0;
+    const panels = useTaskPanels();
+    const messageForTask = canCreateTasks && messages.find(({ _id }) => _id === panels.messageId);
 
     // At the top, older messages are loaded above the ones that are in view.
     const handleScroll = async () => {
@@ -122,6 +135,10 @@ const ChatWindow = () => {
                         onRetry={retry}
                         onDiscard={discard}
                         onRedial={handleRedial}
+                        canCreateTasks={canCreateTasks}
+                        onCreateTask={({ _id }) => panels.createTask(_id)}
+                        onOpenTask={panels.openTask}
+                        highlightedId={highlightedId}
                     />
                 )}
                 <TypingIndicator users={typing} show={typing.length !== 0} />
@@ -135,6 +152,16 @@ const ChatWindow = () => {
             ) : (
                 <MessageInput roomId={activeChat.roomId} editing={editing} onEdit={handleEdit} onSend={handleSend} />
             )}
+
+            {messageForTask && (
+                <CreateTaskDialog
+                    key={messageForTask._id}
+                    message={messageForTask}
+                    chatMembers={activeChat?.allMembers ?? []}
+                    onClose={panels.close}
+                />
+            )}
+            <TaskPanel taskId={panels.taskId} onClose={panels.close} />
         </section>
     );
 };
