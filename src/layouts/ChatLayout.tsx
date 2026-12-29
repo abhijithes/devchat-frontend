@@ -2,6 +2,8 @@ import { Outlet, useNavigate, useParams } from "react-router-dom";
 import { CollapsedChatRow, ExpandedChatRow, MobileChatRow } from "../components/chats/ChatRow";
 import ChatSideBar from "../components/chats/ChatSideBar";
 import { useSidebarExpanded } from "../components/chats/sidebarPreference";
+import GroupDetails from "../components/group-details/GroupDetails";
+import { useGroupDetails } from "../components/group-details/useGroupDetails";
 import { useUsersInChat } from "../contexts/chatListContext";
 import type { ChatsListType } from "../types/chat";
 import { useEffect } from "react";
@@ -16,14 +18,17 @@ const EmptyChatList = ({ failed }: { failed: boolean }) => (
 const ChatLayout: React.FC = () => {
     const navigate = useNavigate();
     const { id: openChatId } = useParams();
-    const { usersInChat, setActiveChat, onlineUsers, isLoadingChats, isChatListError } = useUsersInChat();
+    const { usersInChat, activeChat, setActiveChat, onlineUsers, isLoadingChats, isChatListError } = useUsersInChat();
     const sidebarExpanded = useSidebarExpanded();
+    const { view: detailsView, open: openDetails, goBack: leaveDetails } = useGroupDetails();
+    const openGroup = detailsView && activeChat?.type === "group" ? activeChat : null;
 
     useEffect(() => {
-        if (usersInChat.length > 0) {
-            setActiveChat(usersInChat.find((chat) => chat.roomId === openChatId) ?? null);
-        }
-    }, [openChatId, usersInChat, setActiveChat]);
+        const openChat = usersInChat.find((chat) => chat.roomId === openChatId) ?? null;
+        // They were removed from the open group, or left it in another tab.
+        if (!openChat && openChatId && activeChat?.roomId === openChatId) navigate("/chat", { replace: true });
+        setActiveChat(openChat);
+    }, [openChatId, usersInChat, activeChat, setActiveChat, navigate]);
 
     // Leaving the chats closes the open one. Otherwise the server takes its
     // messages as seen here, and no notification is sent for them.
@@ -60,6 +65,10 @@ const ChatLayout: React.FC = () => {
                 <Outlet />
             </main>
 
+            {openGroup && detailsView && (
+                <GroupDetails chat={openGroup} view={detailsView} onOpen={openDetails} onBack={leaveDetails} />
+            )}
+
             {/* Mobile: chat list as main view */}
             <div
                 className={`md:hidden w-full flex-1 min-h-0 bg-white flex flex-col overflow-hidden ${
@@ -91,9 +100,9 @@ const ChatLayout: React.FC = () => {
                 </div>
             </div>
 
-            {/* Right Sidebar - desktop only */}
+            {/* Right Sidebar - desktop only. The group details take its place. */}
             <aside
-                className={`hidden md:flex h-full flex-col overflow-hidden transition-all duration-300 ease-in-out  no-scrollbar ${
+                className={`hidden md:flex ${openGroup ? "lg:hidden" : ""} h-full flex-col overflow-hidden transition-all duration-300 ease-in-out  no-scrollbar ${
                     sidebarExpanded ? "w-80 md:pt-24 p-3" : "w-[6vw] md:pt-24"
                 }`}
             >

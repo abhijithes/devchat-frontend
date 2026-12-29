@@ -21,6 +21,22 @@ export const getChatsList = async (): Promise<ServerChat[]> => {
     return data.chats ?? [];
 };
 
+export const renameGroup = async (roomId: string, name: string): Promise<void> => {
+    await api.patch(endpoints.renameGroup(roomId), { name });
+};
+
+export const addGroupMembers = async (roomId: string, memberList: string[]): Promise<void> => {
+    await api.patch(endpoints.addGroupMembers(roomId), { memberList });
+};
+
+export const removeGroupMember = async (roomId: string, memberId: string): Promise<void> => {
+    await api.delete(endpoints.removeGroupMember(roomId), { data: { memberId } });
+};
+
+export const leaveGroup = async (roomId: string): Promise<void> => {
+    await api.post(endpoints.leaveGroup(roomId));
+};
+
 type NewMessage = Pick<Message, "clientId" | "roomId" | "text" | "files" | "messageType">;
 
 /** Answers the saved message. The server before December 2026 doesn't send it back. */

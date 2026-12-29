@@ -1,7 +1,9 @@
-import { ArrowLeft, Phone } from "lucide-react";
+import { ArrowLeft, ChevronRight, Phone } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useCall } from "../../contexts/CallContext";
 import type { ChatsListType } from "../../types/chat";
+import { memberCount } from "../../utils/memberCount";
+import { useGroupDetails } from "../group-details/useGroupDetails";
 import Avatar from "../userIcon/Avatar";
 import UserIcon from "../userIcon/usericon";
 
@@ -18,27 +20,48 @@ const BackButton = () => {
     );
 };
 
-const GroupHeader = ({ chat, isOnline }: { chat: ChatsListType; isOnline: boolean }) => (
-    <div className="flex  items-center justify-between gap-2 md:gap-4  border-b border-zinc-300 py-2 md:py-3">
-        <div className=" flex  items-center gap-2 md:gap-4  ">
+// More pictures than this would push the name aside.
+const MAX_PICTURES = 4;
+
+/** Pressing it anywhere opens the group details. */
+const GroupHeader = ({ chat }: { chat: ChatsListType }) => {
+    const { view, open, goBack } = useGroupDetails();
+    const hidden = chat.allMembers.length - MAX_PICTURES;
+
+    return (
+        <div className="flex items-center gap-1 border-b border-zinc-300 py-1 md:py-2">
             <BackButton />
-            <Avatar name={chat.name} style="w-11 h-11 md:w-12 md:h-12" />
-            <div className="flex flex-col -gap-1">
-                <div className="flex gap-0 md:gap-2">
-                    <h2 className="text-base md:text-lg font-medium">{chat.name}</h2>
+            <div className="relative flex-1 min-w-0 flex items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-zinc-200 transition-colors">
+                <Avatar name={chat.name || "Group"} style="w-11 h-11 md:w-12 md:h-12" />
+                <div className="flex-1 min-w-0">
+                    <h2 className="truncate text-base md:text-lg font-medium">
+                        <button
+                            type="button"
+                            title="Group details"
+                            aria-expanded={view !== null}
+                            onClick={() => (view === null ? open("members") : goBack())}
+                            className="cursor-pointer before:absolute before:inset-0 before:rounded-xl"
+                        >
+                            {chat.name || "Group"}
+                        </button>
+                    </h2>
+                    <p className="truncate text-sm text-gray-500">{memberCount(chat)}</p>
                 </div>
-                <p className={`text-sm md:text-sm ${isOnline ? "text-green-600" : "text-gray-500"}`}>
-                    {isOnline ? "online" : "offline"}
-                </p>
+                <div aria-hidden="true" className="hidden md:flex -space-x-2 pointer-events-none">
+                    {chat.allMembers.slice(0, MAX_PICTURES).map((member) => (
+                        <Avatar key={member._id} name={member.firstName} picture={member.profilePicture} style="w-8 h-8 text-sm" />
+                    ))}
+                    {hidden > 0 && (
+                        <span className="relative w-8 h-8 centered rounded-full border-2 border-white bg-zinc-200 text-xs font-semibold text-zinc-700">
+                            +{hidden}
+                        </span>
+                    )}
+                </div>
+                <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-zinc-400" />
             </div>
         </div>
-        <div className="flex gap-2">
-            {chat.allMembers.map((member) => (
-                <UserIcon user={member} key={member._id} style="w-7 h-7" />
-            ))}
-        </div>
-    </div>
-);
+    );
+};
 
 const PrivateHeader = ({ chat, isOnline }: { chat: ChatsListType; isOnline: boolean }) => {
     const { state, startCall } = useCall();
@@ -77,7 +100,7 @@ const PrivateHeader = ({ chat, isOnline }: { chat: ChatsListType; isOnline: bool
 
 const ChatHeader = ({ chat, isOnline }: { chat: ChatsListType; isOnline: boolean }) =>
     chat.type === "group" ? (
-        <GroupHeader chat={chat} isOnline={isOnline} />
+        <GroupHeader chat={chat} />
     ) : (
         <PrivateHeader chat={chat} isOnline={isOnline} />
     );

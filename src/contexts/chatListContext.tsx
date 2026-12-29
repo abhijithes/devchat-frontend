@@ -19,9 +19,9 @@ interface UsersInChatContextType {
 const UsersInChatContext = createContext<UsersInChatContextType | null>(null);
 
 const toChatList = (chats: ServerChat[]): ChatsListType[] =>
-  chats.flatMap(({ _id, members, unreadCount, hasUnread, type, name, lastMessage, lastMessageTime }) =>
+  chats.flatMap(({ _id, members, admins, unreadCount, hasUnread, type, name, lastMessage, lastMessageTime }) =>
     members?.length
-      ? [{ roomId: _id, user: members[0], allMembers: members, unreadCount, hasUnread, type, name, lastMessage, lastMessageTime }]
+      ? [{ roomId: _id, user: members[0], allMembers: members, admins, unreadCount, hasUnread, type, name, lastMessage, lastMessageTime }]
       : [],
   );
 

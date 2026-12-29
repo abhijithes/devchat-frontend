@@ -7,7 +7,10 @@ export interface ChatsListType {
     roomId: string;
     /** The other person. In a group, the first member. */
     user: BaseUserInfo;
+    /** In the order they joined. A private chat has only the other person. */
     allMembers: BaseUserInfo[];
+    /** Ids of the people who may change the group. */
+    admins?: string[];
     unreadCount: number;
     hasUnread: boolean;
     name?: string;
