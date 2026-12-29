@@ -96,6 +96,9 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
       if (data.message.includes("message")) reloadChatList();
     };
 
+    // A group was renamed, or its members changed. It may be one this person is new in or out of.
+    const onChatListChanged = () => queryClient.invalidateQueries({ queryKey: ["chatList"] });
+
     // The server closes the connection when this account's password changed or the account was
     // removed. The tab where it changed, and the others beside it, have a new session by then.
     let retry: ReturnType<typeof setTimeout>;
@@ -114,6 +117,7 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
     socket.on("connect_error", onRefused);
     socket.on("online_users", setOnlineUsers);
     socket.on("get_notification", onNotification);
+    socket.on("chat_list_changed", onChatListChanged);
 
     // Read for every new connection, because the token can change while the app is open.
     socket.auth = (send) => send({ token: getToken() });
@@ -126,6 +130,7 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
       socket.off("connect", onConnect);
       socket.off("online_users", setOnlineUsers);
       socket.off("get_notification", onNotification);
+      socket.off("chat_list_changed", onChatListChanged);
     };
   }, [queryClient, setOnlineUsers, showSnackBar]);
 

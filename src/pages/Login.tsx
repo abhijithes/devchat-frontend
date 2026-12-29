@@ -251,7 +251,7 @@ const AuthForm: React.FC = () => {
                     </div>
                 )}
 
-                <div className="mb-4">
+                <div className={`mb-4 ${isLogin ? "col-span-2" : ""}`}>
                     <label className={authLabel}>Password</label>
                     <input
                         name="password"

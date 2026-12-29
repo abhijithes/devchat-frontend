@@ -96,6 +96,12 @@ Personal tasks keep their data in `usePersonalTaskList` instead.
 | `messageCache.ts` | The only place that changes the loaded messages |
 | `ChatHeader`, `ChatTimeline`, `MessageInput` | What you see, from top to bottom |
 
+## Group details
+
+Pressing a group's name in the chat opens `src/components/group-details/`: the members, and for admins renaming, adding and removing. `ChatLayout` shows it: over the chat on a phone, in place of the chat list on a wide screen. The address holds what is open (`?details=members` or `?details=add`, read by `useGroupDetails`), so a phone's back button closes it.
+
+Every change goes through `useGroupChange`, which loads `["chatList"]` again. The server tells everyone else in the group with `chat_list_changed`, and their app does the same. Someone who is taken out while the group is open goes back to the list. The panel only hides what a member may not do. The server decides.
+
 ## Live connection
 
 `SocketBaseContext.tsx` opens one connection with the token and joins the room of the open chat. `useChatMessages` listens for messages and writes them into the `["messages", roomId]` cache. The server announces a message once it is saved, so sending always goes through `useSendMessage` in `src/components/chat-window/`. It shows the message at once, puts the saved one in its place, and keeps a failed one with **Try again** and **Remove**. Your own messages arrive live too, for your other tabs, so `putMessage` in `messageCache.ts` skips what is already there.

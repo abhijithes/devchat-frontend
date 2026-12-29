@@ -69,6 +69,10 @@ export const endpoints = {
     // chat endpoints
     createChat: `${current_url}/chat/create`,
     getChatsList: `${current_url}/chat/chat-list`,
+    renameGroup: (roomId: string) => `${current_url}/chat/${roomId}/rename`,
+    leaveGroup: (roomId: string) => `${current_url}/chat/${roomId}/leave`,
+    addGroupMembers: (roomId: string) => `${current_url}/chat/${roomId}/add-member`,
+    removeGroupMember: (roomId: string) => `${current_url}/chat/${roomId}/remove-member`,
     getChats: (roomId: string, cursor: string | null) =>
         `${current_url}/message/get-messages/${roomId}?cursor=${cursor ?? ""}`,
 
