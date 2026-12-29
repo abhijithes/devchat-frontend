@@ -114,6 +114,8 @@ const MessageBox: React.FC<MessageBoxProps> = ({
         );
     }
 
+    const time = <MessageTime message={message} isMine={align === "right"} />;
+
     return (
         <div className="relative">
             {/* Comes out from behind the message when it is swiped */}
@@ -131,7 +133,8 @@ const MessageBox: React.FC<MessageBoxProps> = ({
                 {showAvatar && message.senderId ? (
                     <UserIcon user={message.senderId} style={`w-7 h-7`} />
                 ) : (
-                    <div className="w-8 h-8 shrink-0" />
+                    // As wide as the picture, so all messages of a person start at the same line
+                    <div className="w-7 shrink-0" />
                 )}
                 {/* On a wide screen, the buttons stand beside the message, so it leaves room for them. */}
                 <div className="relative group min-w-0 md:max-w-[calc(100%-9.5rem)]">
@@ -174,17 +177,21 @@ const MessageBox: React.FC<MessageBoxProps> = ({
                         {...touch.handlers}
                         // A phone has no hover, so a tap puts the focus here and shows the arrow.
                         tabIndex={-1}
-                        className={`outline-none touch-pan-y pointer-coarse:select-none [-webkit-touch-callout:none] ${isHighlighted ? "ring-3 ring-violet-600" : ""} bg-white p-1 flex md:gap-1 lg:gap-3 flex-col rounded-lg md:rounded-2xl hover:bg-zinc-200 transition-[box-shadow] duration-500 max-w-66 md:max-w-100 lg:max-w-150 ${message.replyTo ? "min-w-52" : ""} ${align === "right" ? (showAvatar ? "rounded-tr-none md:rounded-tr-none chat-message-before-element-2" : "rounded-tr-none md:rounded-tr-none") : showAvatar ? "rounded-tl-none md:rounded-tl-none chat-message-before-element" : "rounded-tl-none md:rounded-tl-none"}`}
+                        className={`outline-none touch-pan-y pointer-coarse:select-none [-webkit-touch-callout:none] ${isHighlighted ? "ring-3 ring-violet-600" : ""} bg-white p-1 flex md:gap-1 lg:gap-3 flex-col rounded-lg md:rounded-2xl hover:bg-zinc-200 transition-[box-shadow] duration-500 max-w-[78vw] md:max-w-100 lg:max-w-150 ${message.replyTo ? "min-w-52" : ""} ${align === "right" ? (showAvatar ? "rounded-tr-none md:rounded-tr-none chat-message-before-element-2" : "rounded-tr-none md:rounded-tr-none") : showAvatar ? "rounded-tl-none md:rounded-tl-none chat-message-before-element" : "rounded-tl-none md:rounded-tl-none"}`}
                     >
                         <div className="message break-words overflow-hidden">
                             {message.replyTo && <QuoteInMessage quote={message.replyTo} onOpen={onOpenMessage} />}
                             <AttachmentBox files={message.files} />
-                            {message.messageType === "voice" ? null : message.messageType === "text" ? (
-                                <ReadMore text={text} limit={800} names={namesIn(message, getMyId())} />
+                            {message.messageType === "code" && <CodeMessage content={text} />}
+                            {message.messageType === "text" ? (
+                                // The time stands at the end of the last line, when there is room.
+                                <div className="pl-1 md:pl-3 pt-1">
+                                    <ReadMore text={text} limit={800} names={namesIn(message, getMyId())} />
+                                    {time}
+                                </div>
                             ) : (
-                                <CodeMessage content={text} />
+                                time
                             )}
-                            <MessageTime message={message} isMine={align === "right"} />
                         </div>
                     </div>
                     <Reactions

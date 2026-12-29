@@ -30,6 +30,7 @@ const palette: Record<string, string> = {
     "--color-text": BLACK,
     "--color-accent": BLACK,
     "--color-button": BLACK,
+    "--color-raised": GRAYS[3],
 };
 SHADES.forEach((shade, index) => {
     for (const name of NEUTRALS) palette[`--color-${name}-${shade}`] = GRAYS[index];

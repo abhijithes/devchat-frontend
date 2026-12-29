@@ -11,6 +11,8 @@
   --color-button: #000000;
   /* Dims what is behind a dialog. Stays black in the dark theme. */
   --color-overlay: #000000;
+  /* The chosen part of a switch. Lighter than what is around it in both themes. */
+  --color-raised: #ffffff;
   --font-family: "poppins", sans-serif;
 
   /* For small things that appear: an emoji, a round button, a menu */

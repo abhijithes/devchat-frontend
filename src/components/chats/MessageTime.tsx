@@ -16,7 +16,7 @@ const MessageTime = ({ message, isMine }: { message: Message; isMine: boolean })
             {isMine && (
                 <>
                     <span
-                        className={`${message.state ? "" : "opacity-0 md:opacity-100"} ${isSeen ? "text-green-500" : "text-gray-500"}`}
+                        className={`${message.state ? "" : "sr-only md:not-sr-only"} ${isSeen ? "text-green-500" : "text-gray-500"}`}
                     >
                         {status}
                     </span>

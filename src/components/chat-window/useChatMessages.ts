@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSounds } from "../../constant/audio-files";
 import type { Message, MessageTask, Reaction } from "../../constant/messages";
@@ -20,13 +20,21 @@ const useMessages = (roomId: string | undefined) => {
     const { socket } = useSocket();
     const [receiveSound] = useState(() => new Audio(MessageSounds.received));
 
+    // Once it was larger, it stays, so that loading everything again brings as much as before.
+    const pageSize = useRef<number>(undefined);
+
     const { data, isLoading, isFetchingNextPage, isFetchNextPageError, fetchNextPage, hasNextPage } = useInfiniteQuery({
         queryKey: messagesKey(roomId),
-        queryFn: ({ pageParam }) => getMessages(roomId!, pageParam),
+        queryFn: ({ pageParam }) => getMessages(roomId!, pageParam, pageSize.current),
         initialPageParam: null as string | null,
         getNextPageParam: (page: MessagePage) => (page.hasMore ? page.nextCursor : undefined),
         enabled: !!roomId,
     });
+
+    const loadOlder = useCallback((size?: number) => {
+        if (size) pageSize.current = size;
+        return fetchNextPage();
+    }, [fetchNextPage]);
 
     const messages = useMemo(() => inOrder(data?.pages, (page) => page.messages), [data]);
 
@@ -87,7 +95,7 @@ const useMessages = (roomId: string | undefined) => {
         isLoading,
         isFetchingOlder: isFetchingNextPage,
         hasOlderFailed: isFetchNextPageError,
-        loadOlder: fetchNextPage,
+        loadOlder,
         hasOlder: hasNextPage,
     };
 };
