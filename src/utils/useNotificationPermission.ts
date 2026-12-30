@@ -1,7 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { isPushSupported, requestPermission, subscribeToPush } from "./pushNotifications";
+import { isPushSupported, PERMISSION_CHANGED, requestPermission, subscribeToPush } from "./pushNotifications";
 
-const CHANGED = "notificationPermissionChanged";
 const DISMISSED_KEY = "DEV_CHATS_NOTI_ASKED";
 
 export type NotificationState =
@@ -24,15 +23,14 @@ const read = (): NotificationState => {
 const isDismissed = () => localStorage.getItem(DISMISSED_KEY) !== null;
 
 const subscribe = (onChange: () => void) => {
-    window.addEventListener(CHANGED, onChange);
+    window.addEventListener(PERMISSION_CHANGED, onChange);
     // They may come back from the settings of the browser.
     window.addEventListener("focus", onChange);
     return () => {
-        window.removeEventListener(CHANGED, onChange);
+        window.removeEventListener(PERMISSION_CHANGED, onChange);
         window.removeEventListener("focus", onChange);
     };
 };
-const changed = () => window.dispatchEvent(new Event(CHANGED));
 
 /** Whether this device gets notifications, and with them calls while DevChat is closed. */
 export const useNotificationPermission = () => {
@@ -42,14 +40,13 @@ export const useNotificationPermission = () => {
     /** Has to come from a press, because an iPhone doesn't ask otherwise. False when it didn't work. */
     const turnOn = useCallback(async () => {
         const permission = await requestPermission();
-        changed();
         return permission !== "granted" || subscribeToPush();
     }, []);
 
     /** Don't offer it by ourselves again. The settings still do. */
     const dismiss = useCallback(() => {
         localStorage.setItem(DISMISSED_KEY, "later");
-        changed();
+        window.dispatchEvent(new Event(PERMISSION_CHANGED));
     }, []);
 
     return { state, shouldOffer: state === "off" && !wasDismissed, turnOn, dismiss };

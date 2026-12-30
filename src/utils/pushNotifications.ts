@@ -2,6 +2,9 @@ import { api_url, endpoints } from "../constant/constant";
 import { getPushKey } from "../services/push-service";
 import api from "./axios";
 
+/** Told to the window after the browser asked. */
+export const PERMISSION_CHANGED = "notificationPermissionChanged";
+
 /**
  * Convert a URL-safe base64 string to a Uint8Array for pushManager.subscribe()
  */
@@ -47,7 +50,9 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
  */
 export async function requestPermission(): Promise<NotificationPermission> {
     if (!isPushSupported()) return "denied";
-    return await Notification.requestPermission();
+    const permission = await Notification.requestPermission();
+    window.dispatchEvent(new Event(PERMISSION_CHANGED));
+    return permission;
 }
 
 const isSameKey = (subscription: PushSubscription, key: Uint8Array) => {
