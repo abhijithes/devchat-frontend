@@ -93,6 +93,9 @@ export const endpoints = {
 
     // call endpoints
     getIceServers: `${current_url}/call/ice-servers`,
+    getCallSound: (callId: string) => `${current_url}/call/sound/${callId}`,
+    getGroupCalls: `${current_url}/call/groups`,
+    joinGroupCall: (roomId: string) => `${current_url}/call/groups/${roomId}/join`,
     createCallLog: `${current_url}/call/call-log`,
     getCallLogsByRoom: (roomId: string, cursor: string | null) =>
         `${current_url}/call/call-log/${roomId}?cursor=${cursor ?? ""}`,

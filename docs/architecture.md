@@ -75,6 +75,7 @@ Keys in use. Invalidate the one that a change affects:
 | `["taskDetails", id]` | One task with comments |
 | `["chatList"]` | Chats |
 | `["messages", roomId]`, `["callLogs", roomId]` | An open chat, loaded page by page |
+| `["groupCalls"]` | The calls that run now in your groups. `call:group` keeps it up to date |
 | `["messageSearch", roomId or "all", words]` | What a search found, page by page |
 | `["outbox", roomId]` | Your messages that are on their way or weren't sent. Never loaded from the server |
 | `["githubCard", owner, repo, kind, number]` | What a link to GitHub leads to |
@@ -160,9 +161,22 @@ Always pass the handler to `off`. Without it, listeners of other components are 
 
 ## Calls
 
-`CallContext.tsx` holds the whole call: `idle`, `calling`, `ringing`, `connecting`, `active`, `ended`. The sound goes directly between the two browsers with WebRTC, and the live connection only sets the call up. `CallOverlay.tsx` shows it on every page. In `src/contexts/call/`, `connection.ts` holds the WebRTC connection and `microphone.ts` the microphone.
+A tab has one call at a time, between two people or in a group. `CallContext.tsx` only puts the parts of `src/contexts/call/` together:
 
-Every call ends in `finish()`, which saves it. Both sides save the same call under one `callId`, and the chat lists it once, from this person's side. When the connection breaks, the call waits ten seconds for it to come back. `call:handled` stops the ringing in your other tabs.
+| Part | Does |
+| --- | --- |
+| `useRunningCall` | What both kinds share: the state (`idle`, `calling`, `ringing`, `connecting`, `active`, `ended`), the microphone, muting, and waiting for a lost connection |
+| `usePrivateCall` | Two people: ringing, answering, hanging up, and saving the call. Both sides save it under one `callId`, and the chat lists it once |
+| `useGroupCall` | Groups: starting, joining, leaving, and the list of calls that run now (`["groupCalls"]`). The server saves these |
+| `sound.ts` | What carries the sound: the `CallSound` that the rest of the app knows, and `joinSound`, which chooses |
+| `liveKitSound.ts` | Sound over LiveKit. The only file that knows LiveKit, and its code is only loaded for a call |
+| `directSound.ts` | Sound straight between two browsers, for when the server has no LiveKit. Many networks don't allow this. The side that called looks for a new way when the connection is lost |
+
+After a call was accepted, both sides ask the server how the sound travels (`getCallSound`). To change from LiveKit to another service, write a file beside `liveKitSound.ts` and choose it in `joinSound`. The server has the other half in `services/call/`.
+
+The tab that has the call says `call:attach` after every reconnect. Otherwise the server gives the call up after 15 seconds. Every state ends by itself, so no call can wait forever.
+
+In `src/components/call/`, `CallOverlay` shows the call on every page: `CallScreen` in front of everything, or `SmallCall` as a bar beside it. `GroupCallBar` is on top of a group's chat while a call runs there.
 
 ## Browser notifications
 
@@ -178,7 +192,7 @@ Tests are next to the file they cover (`Login.test.tsx`) and use Vitest with Tes
 - `fakeSocket.receive("event", data)` acts as the server, and `fakeSocket.sent` holds what the app sent.
 - `stubLocation()` records where the app wanted to go, because the simulated browser can't change pages.
 
-The simulated browser has no layout, colors or sound, and `CallContext.test.tsx` uses a stand-in for WebRTC. Look at those in a real browser.
+The simulated browser has no layout, colors or sound, and `CallContext.test.tsx` uses stand-ins for WebRTC and LiveKit. Look at those in a real browser.
 
 ## Going live
 

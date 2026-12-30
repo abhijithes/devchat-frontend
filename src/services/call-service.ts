@@ -1,5 +1,7 @@
+import { isAxiosError } from "axios";
 import { endpoints } from "../constant/constant";
 import type { CallRecord } from "../constant/messages";
+import type { GroupCall, SoundAccess } from "../types/call";
 import type { CallLogPage } from "../types/chat";
 import api from "../utils/axios";
 
@@ -17,6 +19,37 @@ export const getIceServers = async (): Promise<RTCIceServer[]> => {
         console.warn("Could not load ICE servers, falling back to STUN", err);
     }
     return FALLBACK_ICE_SERVERS;
+};
+
+/** The server before January 2027 knows only calls between two people, directly between their browsers. */
+const isMissing = (err: unknown) => isAxiosError(err) && err.response?.status === 404;
+
+/** How to join the sound of a call that was accepted, or null when it goes directly. */
+export const getCallSound = async (callId: string): Promise<SoundAccess | null> => {
+    try {
+        const { data } = await api.post<{ access: SoundAccess | null }>(endpoints.getCallSound(callId));
+        return data.access;
+    } catch (err) {
+        if (isMissing(err)) return null;
+        throw err;
+    }
+};
+
+/** The calls that run now in the groups of this person. */
+export const getGroupCalls = async (): Promise<GroupCall[]> => {
+    try {
+        const { data } = await api.get<{ calls: GroupCall[] }>(endpoints.getGroupCalls);
+        return data.calls;
+    } catch (err) {
+        if (isMissing(err)) return [];
+        throw err;
+    }
+};
+
+/** Starts the call of a group, or joins the one that runs. */
+export const joinGroupCall = async (roomId: string): Promise<{ call: GroupCall; access: SoundAccess }> => {
+    const { data } = await api.post<{ call: GroupCall; access: SoundAccess }>(endpoints.joinGroupCall(roomId));
+    return data;
 };
 
 type NewCallLog = Omit<CallRecord, "_id" | "callerId" | "peerId" | "createdAt" | "updatedAt"> & {
