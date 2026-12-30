@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { CallRecord, Message } from "../../constant/messages";
 import { ChatLogMessage } from "../call/ChatLogMessage";
+import GroupCallRecord from "../call/GroupCallRecord";
 import MessageBox from "../chats/MessageBox";
 
 type TimelineItem = { key: string; at: number } & (
@@ -60,6 +61,9 @@ const ChatTimeline = ({ messages, outbox, calls, myId, onRedial, highlightedId, 
                 if (item.type === "call") {
                     const { callerId } = item.call;
                     const caller = typeof callerId === "string" ? callerId : callerId?._id;
+                    if (item.call.isGroup) {
+                        return <GroupCallRecord key={item.key} call={item.call} isMine={caller === myId} />;
+                    }
                     return (
                         <ChatLogMessage key={item.key} call={item.call} onRedial={onRedial} isOutgoing={caller === myId} />
                     );

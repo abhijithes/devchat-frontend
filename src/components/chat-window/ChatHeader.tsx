@@ -2,6 +2,7 @@ import { ArrowLeft, ChevronRight, Phone } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useCall } from "../../contexts/CallContext";
 import type { ChatsListType } from "../../types/chat";
+import GroupCallBar from "../call/GroupCallBar";
 import { memberCount } from "../../utils/memberCount";
 import { useGroupDetails } from "../group-details/useGroupDetails";
 import { SearchInChatButton } from "../message-search/SearchButton";
@@ -25,6 +26,39 @@ const BackButton = () => {
 
 // More pictures than this would push the name aside.
 const MAX_PICTURES = 4;
+
+const CALL_BUTTON =
+    "size-10 shrink-0 centered rounded-full hover:bg-zinc-200 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent";
+
+const QUIET = "text-zinc-600 hover:text-zinc-900";
+
+const useIsInCall = () => {
+    const { state } = useCall();
+    return state !== "idle" && state !== "ended";
+};
+
+/** Starts the call of the group, or joins the one that runs. */
+const GroupCallButton = ({ chat }: { chat: ChatsListType }) => {
+    const { groupCalls, joinGroupCall } = useCall();
+    const isInCall = useIsInCall();
+    const isRunning = groupCalls.some((call) => call.roomId === chat.roomId);
+    const isAlone = chat.allMembers.length < 2;
+    const label = isRunning ? "Join group call" : "Start group call";
+    const reason = isAlone ? "Nobody else is in this group" : isInCall ? "A call is already in progress" : label;
+
+    return (
+        <button
+            type="button"
+            onClick={() => joinGroupCall(chat)}
+            disabled={isInCall || isAlone}
+            aria-label={label}
+            title={reason}
+            className={`${CALL_BUTTON} ${isRunning && !isInCall ? "text-green-600" : QUIET}`}
+        >
+            <Phone size={20} />
+        </button>
+    );
+};
 
 /** Pressing it anywhere opens the group details. */
 const GroupHeader = ({ chat }: { chat: ChatsListType }) => {
@@ -63,13 +97,14 @@ const GroupHeader = ({ chat }: { chat: ChatsListType }) => {
                 <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-zinc-400" />
             </div>
             <SearchInChatButton />
+            <GroupCallButton chat={chat} />
         </div>
     );
 };
 
 const PrivateHeader = ({ chat, isOnline }: { chat: ChatsListType; isOnline: boolean }) => {
-    const { state, startCall } = useCall();
-    const isCallActive = state !== "idle" && state !== "ended";
+    const { startCall } = useCall();
+    const isCallActive = useIsInCall();
     const callTitle = !isOnline
         ? "User is offline"
         : isCallActive
@@ -97,7 +132,7 @@ const PrivateHeader = ({ chat, isOnline }: { chat: ChatsListType; isOnline: bool
                 disabled={!isOnline || isCallActive}
                 aria-label="Start voice call"
                 title={callTitle}
-                className="mr-2 p-2 rounded-full text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                className={`${CALL_BUTTON} ${QUIET} mr-2`}
             >
                 <Phone size={20} />
             </button>
@@ -115,6 +150,7 @@ const ChatHeader = ({ chat, isOnline }: { chat: ChatsListType; isOnline: boolean
             <div className={isShowingResult ? "hidden md:block" : ""}>
                 {chat.type === "group" ? <GroupHeader chat={chat} /> : <PrivateHeader chat={chat} isOnline={isOnline} />}
             </div>
+            {chat.type === "group" && <GroupCallBar chat={chat} />}
         </>
     );
 };

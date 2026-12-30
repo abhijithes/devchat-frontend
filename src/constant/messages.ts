@@ -81,8 +81,13 @@ export interface CallRecord {
     roomId: string;
     callId: string;
     kind: "audio" | "video";
+    /** In a group, whoever started it. */
     callerId: CallPerson;
-    peerId: CallPerson;
+    /** Missing for the call of a group. */
+    peerId?: CallPerson;
+    isGroup?: boolean;
+    /** Ids of everyone who was in a group's call. */
+    people?: string[];
     direction: CallLogDirection;
     status: CallLogStatus;
     durationSec?: number;
