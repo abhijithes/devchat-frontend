@@ -183,7 +183,7 @@ In `src/components/call/`, `CallOverlay` shows the call on every page: `CallScre
 
 `public/sw.js` shows them and opens the right page when one is pressed. When DevChat is open already, it sends the address to `useNotificationClicks`, because loading the page again would end a call.
 
-`src/utils/usePushSetup.ts` asks for permission after login. An iPhone only asks after a press, and only in a DevChat that is on the Home Screen, so `NotificationOffer` above the chat list and `NotificationSetting` in the settings have a button. The server says which key to use (`getPushKey`).
+`src/utils/usePushSetup.ts` asks for permission after login. It signs the browser up, tries again when that fails, and repeats it when someone comes back after an hour, because phones keep the app open for days and browsers can drop a sign-up. An iPhone only asks after a press, and only in a DevChat that is on the Home Screen, so `NotificationOffer` above the chat list and `NotificationSetting` in the settings have a button. The server says which key to use (`getPushKey`).
 
 **Each chat has one notification,** with the picture and name of the person or group, how many messages are unread and the newest five. The server sends all of it with every message (its `docs/api.md` has the fields), so `sw.js` only replaces what is there. It draws the picture round, or the first letter in the color that `Avatar` gives the name. `useChatMessages` takes the notification away when someone looks at the chat, and the server when they do on another device. Safari ignores the picture and doesn't replace notifications, so it shows each message by itself.
 
