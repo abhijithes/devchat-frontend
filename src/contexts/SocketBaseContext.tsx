@@ -6,6 +6,7 @@ import { NotificationSounds } from "../constant/audio-files";
 import { socket_url } from "../constant/constant";
 import { getNotifications } from "../services/notification-service";
 import type { Notification } from "../types/notification";
+import { isLeftToPhone, isLooking, ownPushAddress, watchLooking } from "../utils/looking";
 import { throttle } from "../utils/optimize_functions";
 import { getToken, getUserPublicInfo } from "../utils/token";
 import { useUsersInChat } from "./chatListContext";
@@ -65,11 +66,27 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
     const sound = chosenSound();
     const reloadChatList = throttle(() => queryClient.invalidateQueries({ queryKey: ["chatList"] }), 3000);
 
+    // The server notifies the phone while nobody looks at DevChat. See src/utils/looking.ts.
+    let endpoint: string | undefined;
+    const tellIfLooking = () => {
+      if (!socket.connected) return;
+      socket.emit("looking", { isLooking: isLooking(), endpoint });
+      ownPushAddress()
+        .then((found) => {
+          if (found === endpoint) return;
+          endpoint = found;
+          if (socket.connected) socket.emit("looking", { isLooking: isLooking(), endpoint });
+        })
+        .catch((error) => console.error("Could not read the push subscription:", error));
+    };
+
     // Also runs after every lost connection. The server then knows nothing about
     // the chat that is open here, and nothing that was sent meanwhile arrived.
     const onConnect = () => {
       const userId = getUserPublicInfo()?.id;
       if (userId) socket.emit("register", userId);
+      // Before the open chat is joined again, so that it isn't taken for watched.
+      tellIfLooking();
 
       if (wasConnectedRef.current) {
         if (openRoomRef.current) socket.emit("join_room", openRoomRef.current);
@@ -82,7 +99,9 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
 
     const onNotification = ({ data, slug, navigationPath }: NotificationEvent) => {
       setNotifications((prev) => [data, ...prev]);
-      if (sound) {
+      const isMention = data.type === "mention";
+      const isMessage = isMention || data.message.includes("message");
+      if (sound && !(isMessage && isLeftToPhone())) {
         sound.currentTime = 0;
         sound.play().catch(() => {
           // Browsers can block sound until something was pressed.
@@ -91,12 +110,11 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
 
       const { _id, email, profilePicture } = data.senderId;
       const sender = { _id, email, firstName: email, lastName: email, profilePicture };
-      const isMention = data.type === "mention";
       if (isMention) showSnackBar(data.message, "mention", 5500, sender, navigationPath, data.detail);
       else showSnackBar(slug, "drop-notification", 4500, sender, navigationPath);
 
       if (data.message.includes("task")) queryClient.invalidateQueries({ queryKey: ["taskDetails"] });
-      if (isMention || data.message.includes("message")) reloadChatList();
+      if (isMessage) reloadChatList();
     };
 
     // A group was renamed, or its members changed. It may be one this person is new in or out of.
@@ -125,8 +143,10 @@ const SocketBaseProvider = ({ children }: { children: ReactNode }) => {
     // Read for every new connection, because the token can change while the app is open.
     socket.auth = (send) => send({ token: getToken() });
     if (getToken()) socket.connect();
+    const stopWatching = watchLooking(tellIfLooking);
 
     return () => {
+      stopWatching();
       clearTimeout(retry);
       socket.off("disconnect", onDisconnect);
       socket.off("connect_error", onRefused);
