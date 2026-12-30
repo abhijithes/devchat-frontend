@@ -71,7 +71,7 @@ export const useGroupCall = (running: RunningCall, socket: Socket, chats: { curr
     );
 
     const join = useCallback(
-        async (chat: ChatsListType) => {
+        async (chat: Pick<ChatsListType, "roomId" | "name">) => {
             if (running.current()) return;
             const { roomId, name } = chat;
             await enter(running.begin({ id: "", roomId, peer: null, group: name || "Group", kind: "audio", isIncoming: false }, "connecting"));

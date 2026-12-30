@@ -7,6 +7,7 @@ import { useGroupDetails } from "../components/group-details/useGroupDetails";
 import { SearchAllButton } from "../components/message-search/SearchButton";
 import SearchPanel from "../components/message-search/SearchPanel";
 import { useMessageSearch } from "../components/message-search/useMessageSearch";
+import NotificationOffer from "../components/notifications/NotificationOffer";
 import { useUsersInChat } from "../contexts/chatListContext";
 import type { ChatsListType } from "../types/chat";
 import { useEffect } from "react";
@@ -82,6 +83,7 @@ const ChatLayout: React.FC = () => {
                 }`}
             >
                 <SearchAllButton className="mx-4 mb-2" />
+                <NotificationOffer className="mx-4 mb-2" />
                 <div className="flex-1 overflow-y-auto no-scrollbar">
                     {isEmpty && <EmptyChatList failed={isChatListError} />}
                     {isLoadingChats
@@ -114,6 +116,7 @@ const ChatLayout: React.FC = () => {
                 }`}
             >
                 <SearchAllButton isNarrow={!sidebarExpanded} className={sidebarExpanded ? "mb-2.5" : "ml-5 mb-4"} />
+                {sidebarExpanded && <NotificationOffer className="mb-2.5" />}
                 {/* Chat list */}
                 <div className="flex-1 overflow-y-auto no-scrollbar">
                     {isEmpty && <EmptyChatList failed={isChatListError} />}

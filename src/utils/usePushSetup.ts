@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import {
+    canAskWithoutPress,
     isPushSupported,
     registerServiceWorker,
     requestPermission,
@@ -42,9 +43,8 @@ export function usePushSetup() {
                 return;
             }
 
-            // 3. Permission not yet decided — request it
-            // NOTE: On some browsers, this must come from a user gesture.
-            // It will still work on most modern browsers without one.
+            // 3. Permission not yet decided — request it. NotificationOffer does where that needs a press.
+            if (!canAskWithoutPress()) return;
             const permission = await requestPermission();
 
             if (permission === "granted" && !disposed) {

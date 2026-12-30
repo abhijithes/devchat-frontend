@@ -1,4 +1,4 @@
-const api_url = import.meta.env.VITE_API_URL || "https://devchat-backend-kpfa.onrender.com/api";
+export const api_url = import.meta.env.VITE_API_URL || "https://devchat-backend-kpfa.onrender.com/api";
 
 export const socket_url = import.meta.env.VITE_SOCKET_URL || "https://devchat-backend-kpfa.onrender.com";
 
@@ -101,6 +101,7 @@ export const endpoints = {
         `${current_url}/call/call-log/${roomId}?cursor=${cursor ?? ""}`,
 
     // Browser notifications
+    pushKey: `${current_url}/users/push/key`,
     subscribeToPush: `${current_url}/users/push/subscribe`,
     unsubscribeFromPush: `${current_url}/users/push/unsubscribe`,
 

@@ -11,6 +11,7 @@ import PersonalTasksContextProvider from "./contexts/PersonalTasksContext";
 import { SocketBaseProvider } from "./contexts/SocketBaseContext";
 import AppLayout from "./layouts/AppLayout";
 import GlobalLoader from "./layouts/GlobalLoader";
+import { useNotificationClicks } from "./utils/useNotificationClicks";
 
 // Each of these is a file of its own, loaded when it is opened for the first time.
 const TaskLayout = lazy(() => import("./layouts/TaskLayout"));
@@ -30,6 +31,8 @@ const ChatWindow = lazy(() => import("./pages/chats-window/ChatWindow"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const App: React.FC = () => {
+  useNotificationClicks();
+
   return (
     <LoaderProvider>
       <SnackBarContextProvider>
