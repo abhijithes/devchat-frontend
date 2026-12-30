@@ -91,6 +91,15 @@ export async function subscribeToPush(): Promise<boolean> {
     }
 }
 
+/** Takes away what was shown in this browser: about one chat, or everything. */
+export async function closeNotifications(roomId?: string): Promise<void> {
+    // Not serviceWorker.ready: that never answers when no worker was registered.
+    const registration = await navigator.serviceWorker?.getRegistration("/");
+    // The tag comes from public/sw.js.
+    const shown = await registration?.getNotifications(roomId ? { tag: `chat-${roomId}` } : undefined);
+    shown?.forEach((notification) => notification.close());
+}
+
 /**
  * Changing the password removes the account's subscriptions from the server. This browser goes on
  * getting notifications if it did before.
@@ -106,7 +115,9 @@ export async function unsubscribeFromPush(token: string): Promise<boolean> {
     try {
         if (!isPushSupported()) return true;
 
-        // Not serviceWorker.ready: that never answers when no worker was registered.
+        // They show what this account may read.
+        await closeNotifications().catch((error) => console.error("[Push] Could not close notifications:", error));
+
         const registration = await navigator.serviceWorker.getRegistration("/");
         const subscription = await registration?.pushManager.getSubscription();
 
