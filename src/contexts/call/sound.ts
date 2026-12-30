@@ -10,8 +10,8 @@ export interface PersonInCall {
 export interface SoundEvents {
     /** After every change. `people` are the others who are connected now. */
     onChange: (now: { isConnected: boolean; people: PersonInCall[]; amISpeaking: boolean }) => void;
-    /** It is over and won't come back by itself. */
-    onLost: (message: string) => void;
+    /** It is over and won't come back by itself. `wasClosed` when the server closed it, as after hanging up. */
+    onLost: (message: string, wasClosed?: boolean) => void;
     /** The browser plays nothing until the person presses something. */
     onBlocked: (isBlocked: boolean) => void;
 }

@@ -40,9 +40,9 @@ export const useGroupCall = (running: RunningCall, socket: Socket, chats: { curr
         async (call: Call) => {
             running.show({ state: "connecting" });
             // Ends it here, and tells the server when it counts this person in already.
-            const giveUp = (message: string) => {
+            const giveUp = (message: string, wasClosed = false) => {
                 if (!running.isCurrent(call)) return;
-                running.finish(message, true);
+                running.finish(message, !wasClosed);
                 if (call.id) socket.emit("call:leave", { callId: call.id });
             };
 

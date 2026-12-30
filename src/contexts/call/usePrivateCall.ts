@@ -88,8 +88,8 @@ export const usePrivateCall = (running: RunningCall, socket: Socket, chats: { cu
     );
 
     const lose = useCallback(
-        (call: Call, message: string) =>
-            end(call, message, { tell: "call:end", outcome: { status: "error", endedBy: "system" }, isProblem: true }),
+        (call: Call, message: string, wasClosed = false) =>
+            end(call, message, { tell: "call:end", outcome: { status: "error", endedBy: "system" }, isProblem: !wasClosed }),
         [end],
     );
 
@@ -119,7 +119,7 @@ export const usePrivateCall = (running: RunningCall, socket: Socket, chats: { cu
                 peerId: call.peer._id,
                 iceServers: iceServers.current,
                 microphone: call.microphone,
-                events: running.soundEvents(call, (message) => lose(call, message)),
+                events: running.soundEvents(call, (message, wasClosed) => lose(call, message, wasClosed)),
                 onCandidate: (candidate) => tellPeer(call, "webrtc:ice", { candidate }),
                 sendOffer: call.isIncoming ? undefined : (sdp) => running.isCurrent(call) && tellPeer(call, "webrtc:offer", { sdp }),
             });
@@ -151,7 +151,7 @@ export const usePrivateCall = (running: RunningCall, socket: Socket, chats: { cu
                     await connectDirectly(call)?.offer();
                     return;
                 }
-                const events = running.soundEvents(call, (message) => lose(call, message));
+                const events = running.soundEvents(call, (message, wasClosed) => lose(call, message, wasClosed));
                 const sound = await joinSound(access, call.microphone, events);
                 // They hung up while it was connecting.
                 if (!running.isCurrent(call)) return sound.close();

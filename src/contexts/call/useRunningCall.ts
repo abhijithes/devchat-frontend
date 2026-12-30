@@ -102,7 +102,7 @@ export const useRunningCall = () => {
 
     /** What the sound of this call reports. `onLost` ends the call. */
     const soundEvents = useCallback(
-        (call: Call, onLost: (message: string) => void): SoundEvents => ({
+        (call: Call, onLost: SoundEvents["onLost"]): SoundEvents => ({
             onChange: ({ isConnected, people, amISpeaking }) => {
                 if (callRef.current !== call) return;
                 show({ people, amISpeaking });
@@ -119,8 +119,8 @@ export const useRunningCall = () => {
                     wait(RECONNECT_MS, () => onLost("Connection lost. The call has ended."));
                 }
             },
-            onLost: (message) => {
-                if (callRef.current === call) onLost(message);
+            onLost: (message, wasClosed) => {
+                if (callRef.current === call) onLost(message, wasClosed);
             },
             onBlocked: (isSoundBlocked) => {
                 if (callRef.current === call) show({ isSoundBlocked });

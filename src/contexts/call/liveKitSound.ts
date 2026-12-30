@@ -86,9 +86,9 @@ export const joinLiveKit = async (
     room.on(RoomEvent.Disconnected, (reason) => {
         // Joining failed, which is told below.
         if (!hasJoined) return;
-        const wasEnded = reason === DisconnectReason.ROOM_DELETED || reason === DisconnectReason.PARTICIPANT_REMOVED;
+        const wasClosed = reason === DisconnectReason.ROOM_DELETED || reason === DisconnectReason.PARTICIPANT_REMOVED;
         close();
-        events.onLost(wasEnded ? "The call has ended." : "Connection lost. The call has ended.");
+        events.onLost(wasClosed ? "Call ended." : "Connection lost. The call has ended.", wasClosed);
     });
 
     // LiveKit gets the microphone that was asked for already, and may ask for it again, for
