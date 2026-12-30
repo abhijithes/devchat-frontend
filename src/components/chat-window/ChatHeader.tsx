@@ -105,11 +105,6 @@ const GroupHeader = ({ chat }: { chat: ChatsListType }) => {
 const PrivateHeader = ({ chat, isOnline }: { chat: ChatsListType; isOnline: boolean }) => {
     const { startCall } = useCall();
     const isCallActive = useIsInCall();
-    const callTitle = !isOnline
-        ? "User is offline"
-        : isCallActive
-          ? "A call is already in progress"
-          : "Start voice call";
 
     return (
         <div className=" flex  items-center gap-2  border-b border-zinc-300 py-3 ">
@@ -129,9 +124,9 @@ const PrivateHeader = ({ chat, isOnline }: { chat: ChatsListType; isOnline: bool
             </div>
             <button
                 onClick={() => startCall(chat.user, chat.roomId)}
-                disabled={!isOnline || isCallActive}
+                disabled={isCallActive}
                 aria-label="Start voice call"
-                title={callTitle}
+                title={isCallActive ? "A call is already in progress" : "Start voice call"}
                 className={`${CALL_BUTTON} ${QUIET} mr-2`}
             >
                 <Phone size={20} />

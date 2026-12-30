@@ -1,6 +1,7 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { me, renderApp, signIn } from "../test/helpers";
 import { API, server } from "../test/server";
@@ -81,11 +82,30 @@ const CallButtons = () => {
     );
 };
 
+const Address = () => {
+    const { pathname, search } = useLocation();
+    return <p data-testid="address">{pathname + search}</p>;
+};
+
 describe("calls", () => {
     let saved: Record<string, unknown>[];
     /** What the server answers when an app asks how the sound travels. */
     let sound: () => Response;
     const sent = (event: string) => fakeSocket.sent.filter((item) => item.event === event).map((item) => item.data as { callId: string });
+
+    const show = (path?: string) =>
+        renderApp(
+            <UsersInChatProvider>
+                <SocketBaseProvider>
+                    <CallProvider>
+                        <CallOverlay />
+                        <CallButtons />
+                        <Address />
+                    </CallProvider>
+                </SocketBaseProvider>
+            </UsersInChatProvider>,
+            path,
+        );
 
     beforeEach(() => {
         signIn();
@@ -110,16 +130,7 @@ describe("calls", () => {
                 return HttpResponse.json({ callLog: { roomId: "room-1" } }, { status: 201 });
             })
         );
-        renderApp(
-            <UsersInChatProvider>
-                <SocketBaseProvider>
-                    <CallProvider>
-                        <CallOverlay />
-                        <CallButtons />
-                    </CallProvider>
-                </SocketBaseProvider>
-            </UsersInChatProvider>
-        );
+        show();
     });
     afterEach(() => void vi.useRealTimers());
 
@@ -269,6 +280,54 @@ describe("calls", () => {
         expect(sent("call:attach")).toEqual([{ callId }]);
         fakeSocket.receive("call:moved", { callId });
         screen.getByText("This call goes on in your other tab.");
+    });
+
+    describe("opened from a notification", () => {
+        /** As in a page that was opened by pressing it. */
+        const open = (path: string) => {
+            cleanup();
+            fakeSocket.reset();
+            show(path);
+            fakeSocket.receive("connect");
+        };
+        const address = () => screen.getByTestId("address").textContent;
+
+        it("ring here, or are answered at once", async () => {
+            open("/chat/room-1?call=c-in");
+            expect(sent("call:ready").at(-1)).toEqual({ callId: "c-in" });
+            ring();
+            screen.getByText("Incoming call");
+            expect(address()).toBe("/chat/room-1");
+            expect(sent("call:accept")).toHaveLength(0);
+
+            open("/chat/room-1?call=c-in&answer=1");
+            ring();
+            await waitFor(() => expect(sent("call:accept")).toHaveLength(1));
+            expect(address()).toBe("/chat/room-1");
+        });
+
+        it("say so when they are over", async () => {
+            open("/chat/room-1?call=c-old&answer=1");
+            fakeSocket.receive("call:over", { callId: "c-old" });
+            screen.getByText("That call has already ended.");
+            expect(address()).toBe("/chat/room-1");
+            // A new call isn't answered by itself.
+            ring();
+            await pass(100);
+            expect(sent("call:accept")).toHaveLength(0);
+        });
+
+        it("join the call of a group", async () => {
+            const call = { callId: "g-1", roomId: "room-g", startedBy: "u-ben", startedAt: new Date().toISOString(), people: ["u-ben"] };
+            server.use(
+                http.get(`${API}/call/groups`, () => HttpResponse.json({ calls: [call] })),
+                http.post(`${API}/call/groups/room-g/join`, () => HttpResponse.json({ call, access })),
+            );
+            open("/chat/room-g?call=g-1&answer=1");
+            await waitFor(() => expect(liveKit.joined).toHaveLength(1));
+            await screen.findByRole("dialog", { name: "Group call in Team" });
+            expect(address()).toBe("/chat/room-g");
+        });
     });
 
     it("can be made small, and large again", async () => {

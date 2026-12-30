@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import ChangePasswordDialog from "../../components/change-password/ChangePasswordDialog";
+import NotificationSetting from "../../components/notifications/NotificationSetting";
 import RemoveAccountDialog from "../../components/remove-account/RemoveAccountDialog";
 import { useSnackBar } from "../../components/snack-bar/snack-bar-context";
 import { NotificationSounds } from "../../constant/audio-files";
@@ -96,6 +97,8 @@ const UserSettingsPage = () => {
           </select>
         </section>
 
+        <NotificationSetting />
+
         {/* Notification Sound */}
         <section>
           <h2 className="text-xl font-medium mb-3">Notification Sound</h2>
@@ -128,8 +131,8 @@ const UserSettingsPage = () => {
             </span>
           </label>
           <p className="text-sm text-gray-600 mt-2">
-            When this is off, others see you as offline and can't call you. You
-            still get their messages.
+            When this is off, others see you as offline. You still get their
+            messages, and their calls if you turned on notifications.
           </p>
         </section>
 

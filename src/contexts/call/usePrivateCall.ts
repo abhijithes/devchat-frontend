@@ -302,7 +302,7 @@ export const usePrivateCall = (running: RunningCall, socket: Socket, chats: { cu
             "call:cancel": endedWith("Missed call.", { status: "cancelled", endedBy: "peer" }),
             "call:end": endedWith("Call ended.", { status: "ended-while-connecting", endedBy: "peer" }),
             "call:busy": endedWith("They are already on another call.", { status: "declined", endedBy: "peer" }),
-            "call:unavailable": endedWith("They are offline right now.", { status: "missed", endedBy: "timeout" }),
+            "call:unavailable": endedWith("They can't be reached right now. They will see that you called.", { status: "missed", endedBy: "timeout" }),
             "call:missed": endedWith("No answer.", { status: "missed", endedBy: "timeout" }),
             "call:refused": onRefused,
             "webrtc:offer": onOffer,

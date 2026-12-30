@@ -21,7 +21,7 @@ It opens on http://localhost:5173 and expects the server on port 5001.
 | `VITE_API_URL` | The server's address, ending in `/api` |
 | `VITE_SOCKET_URL` | The server's address for the live connection |
 | `VITE_GOOGLE_CLIENT_ID` | The Google button. The same id as on the server |
-| `VITE_VAPID_PUBLIC_KEY` | Browser notifications. The public key that belongs to the server's |
+| `VITE_VAPID_PUBLIC_KEY` | Not needed: the app asks the server for the public key of notifications. Only used with a server that doesn't tell it |
 
 Always set the first two. Without them, the app uses the live server.
 

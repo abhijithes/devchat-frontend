@@ -1,12 +1,11 @@
-import { endpoints } from "../constant/constant";
+import { api_url, endpoints } from "../constant/constant";
+import { getPushKey } from "../services/push-service";
 import api from "./axios";
-
-const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY || "";
 
 /**
  * Convert a URL-safe base64 string to a Uint8Array for pushManager.subscribe()
  */
-function urlBase64ToUint8Array(base64String: string): Uint8Array {
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
     const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
     const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
     const rawData = window.atob(base64);
@@ -24,23 +23,19 @@ export function isPushSupported(): boolean {
     return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
+/** Apple's browsers only ask for permission after a press, so the app offers it instead of asking by itself. */
+const isApple = () => /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium/.test(navigator.userAgent);
+
+/** Whether the browser asks when nobody pressed anything. */
+export const canAskWithoutPress = () => !isApple();
+
 /**
- * Register the service worker — explicit registration with error handling
+ * Register the service worker, or take in its newest version. It can't read the app's settings, so its
+ * address says where the server is.
  */
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
     try {
-        // Check if already registered
-        const existing = await Promise.race([
-            navigator.serviceWorker.getRegistration("/"),
-            new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 3000)),
-        ]);
-
-        if (existing) {
-            return existing;
-        }
-
-        const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-        return registration;
+        return await navigator.serviceWorker.register(`/sw.js?api=${encodeURIComponent(api_url)}`, { scope: "/" });
     } catch (error) {
         console.error("[Push] SW registration failed:", error);
         return null;
@@ -55,26 +50,33 @@ export async function requestPermission(): Promise<NotificationPermission> {
     return await Notification.requestPermission();
 }
 
+const isSameKey = (subscription: PushSubscription, key: Uint8Array) => {
+    const current = subscription.options.applicationServerKey;
+    return !!current && String(new Uint8Array(current)) === String(key);
+};
+
 /**
  * Subscribe to push notifications and save the subscription to the backend
  */
 export async function subscribeToPush(): Promise<boolean> {
-    if (!VAPID_PUBLIC_KEY) {
-        console.warn("[Push] VAPID public key not configured");
-        return false;
-    }
-
     try {
+        const publicKey = await getPushKey();
+        if (!publicKey) {
+            console.warn("[Push] The server sends no notifications");
+            return false;
+        }
+
+        if (!(await registerServiceWorker())) return false;
         const registration = await navigator.serviceWorker.ready;
+        const key = urlBase64ToUint8Array(publicKey);
 
         let subscription = await registration.pushManager.getSubscription();
-
-        if (!subscription) {
-            subscription = await registration.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-            });
+        // Made for another key, so nothing from this server would arrive.
+        if (subscription && !isSameKey(subscription, key)) {
+            await subscription.unsubscribe();
+            subscription = null;
         }
+        subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
 
         await api.post(endpoints.subscribeToPush, subscription);
         return true;

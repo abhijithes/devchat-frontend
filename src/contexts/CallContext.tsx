@@ -4,6 +4,7 @@ import type { GroupCall } from "../types/call";
 import type { ChatsListType } from "../types/chat";
 import type { CallKind, CallSignal, CallView, SavedCall } from "./call/types";
 import { useGroupCall } from "./call/useGroupCall";
+import { useOpenedCall } from "./call/useOpenedCall";
 import { usePrivateCall } from "./call/usePrivateCall";
 import { useRunningCall } from "./call/useRunningCall";
 import { useWakeLock } from "./call/useWakeLock";
@@ -13,7 +14,7 @@ import { useSocket } from "./SocketBaseContext";
 interface CallContextType extends CallView {
     startCall: (user: BaseUserInfo, roomId: string, kind?: CallKind) => Promise<void>;
     /** Starts the call of this group, or joins the one that runs. */
-    joinGroupCall: (chat: ChatsListType) => Promise<void>;
+    joinGroupCall: (chat: Pick<ChatsListType, "roomId" | "name">) => Promise<void>;
     acceptCall: () => void;
     rejectCall: () => void;
     /** Hangs up, or closes the screen of a call that ended. */
@@ -58,6 +59,8 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
         if (call && running.state() === "ringing") (call.group ? enter : accept)(call);
     }, [running, enter, accept]);
 
+    useOpenedCall(running, socket, view.state, groupCalls, { accept: acceptCall, join: joinGroupCall });
+
     const endCall = useCallback(() => {
         const call = running.current();
         if (!call) running.dismiss();
@@ -80,7 +83,6 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
         const onConnect = () => {
             const call = running.current();
             if (call?.isPlaced) socket.emit("call:attach", { callId: call.id });
-            socket.emit("call:ready");
         };
 
         socket.on("call:handled", onHandled);

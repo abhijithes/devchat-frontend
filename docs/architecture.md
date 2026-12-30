@@ -168,6 +168,7 @@ A tab has one call at a time, between two people or in a group. `CallContext.tsx
 | `useRunningCall` | What both kinds share: the state (`idle`, `calling`, `ringing`, `connecting`, `active`, `ended`), the microphone, muting, and waiting for a lost connection |
 | `usePrivateCall` | Two people: ringing, answering, hanging up, and saving the call. Both sides save it under one `callId`, and the chat lists it once |
 | `useGroupCall` | Groups: starting, joining, leaving, and the list of calls that run now (`["groupCalls"]`). The server saves these |
+| `useOpenedCall` | Someone who pressed the notification of a call: answers or joins it, or says that it is over |
 | `sound.ts` | What carries the sound: the `CallSound` that the rest of the app knows, and `joinSound`, which chooses |
 | `liveKitSound.ts` | Sound over LiveKit. The only file that knows LiveKit, and its code is only loaded for a call |
 | `directSound.ts` | Sound straight between two browsers, for when the server has no LiveKit. Many networks don't allow this. The side that called looks for a new way when the connection is lost |
@@ -180,7 +181,13 @@ In `src/components/call/`, `CallOverlay` shows the call on every page: `CallScre
 
 ## Browser notifications
 
-`public/sw.js` shows them and opens the right page when one is pressed. `src/utils/usePushSetup.ts` asks for permission after login.
+`public/sw.js` shows them and opens the right page when one is pressed. When DevChat is open already, it sends the address to `useNotificationClicks`, because loading the page again would end a call.
+
+`src/utils/usePushSetup.ts` asks for permission after login. An iPhone only asks after a press, and only in a DevChat that is on the Home Screen, so `NotificationOffer` above the chat list and `NotificationSetting` in the settings have a button. The server says which key to use (`getPushKey`).
+
+**Calls while DevChat is closed** come as a notification with Answer and Decline, or only a press on an iPhone. The browser makes one sound for each, so `sw.js` shows it again every eight seconds while it rings. Nothing is shown where DevChat is in view, except in Safari, where Apple requires it. Pressing it opens the chat with `?call=<id>`, and with `&answer=1` for Answer. `useOpenedCall` asks the server for the call with `call:ready`. Declining needs no page: `sw.js` sends the token from the message to the server. A web app can't open a call screen by itself on a locked phone.
+
+The icons in `public/` are drawn from `dev-tp.svg`. Android needs PNG files, and one with room around it that it can cut to its own shape.
 
 ## Tests
 
