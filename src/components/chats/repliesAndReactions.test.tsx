@@ -238,7 +238,7 @@ describe("on a phone", () => {
         fireEvent.touchEnd(bubble());
         vi.useRealTimers();
         const menu = within(screen.getByRole("menu"));
-        expect(menu.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Reply", "Copy"]);
+        expect(menu.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Reply", "Forward", "Copy"]);
         await userEvent.click(menu.getByRole("button", { name: "React with ❤️" }));
         await box("m-1").findByRole("button", { name: "❤️ from you" });
         expect(screen.queryByRole("menu")).toBeNull();

@@ -1,4 +1,5 @@
 import type { ChatsListType } from "../../types/chat";
+import { chatName } from "../../utils/chatName";
 import { withShortLinks } from "../github-cards/githubLink";
 import Avatar from "../userIcon/Avatar";
 import MentionBadge from "./MentionBadge";
@@ -10,9 +11,6 @@ interface ChatRowProps {
     isOpen: boolean;
     onOpen: () => void;
 }
-
-const nameOf = (chat: ChatsListType) =>
-    chat.type === "private" ? `${chat.user.firstName} ${chat.user.lastName || ""}` : chat.name || "Group";
 
 const lastWordsOf = ({ lastMessage }: ChatsListType) => (lastMessage?.text && withShortLinks(lastMessage.text)) || "No messages yet";
 
@@ -62,7 +60,7 @@ export const MobileChatRow = ({ chat, isOnline, isOpen, onOpen }: ChatRowProps) 
         </div>
         <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between">
-                <p className={`text-base font-medium truncate ${chat.hasUnread ? "font-bold" : ""}`}>{nameOf(chat)}</p>
+                <p className={`text-base font-medium truncate ${chat.hasUnread ? "font-bold" : ""}`}>{chatName(chat)}</p>
                 {chat.lastMessageTime && (
                     <span className="text-[12px] text-zinc-400 shrink-0 ml-2">{chat.lastMessageTime}</span>
                 )}
@@ -88,7 +86,7 @@ export const ExpandedChatRow = ({ chat, isOnline, isOpen, onOpen }: ChatRowProps
             <ChatAvatar chat={chat} isOnline={isOnline} style="w-11 h-11" />
         </div>
         <div className="flex-1 min-w-0 overflow-hidden">
-            <p className="text-sm font-medium truncate">{nameOf(chat)}</p>
+            <p className="text-sm font-medium truncate">{chatName(chat)}</p>
             <p className="text-xs text-zinc-500 truncate">{lastWordsOf(chat)}</p>
         </div>
         {isMentioned(chat) && <MentionBadge label={MENTIONED} />}
@@ -100,8 +98,8 @@ export const CollapsedChatRow = ({ chat, isOnline, isOpen, onOpen }: ChatRowProp
     <button
         type="button"
         onClick={onOpen}
-        title={nameOf(chat)}
-        aria-label={isMentioned(chat) ? `${nameOf(chat)}. ${MENTIONED}` : nameOf(chat)}
+        title={chatName(chat)}
+        aria-label={isMentioned(chat) ? `${chatName(chat)}. ${MENTIONED}` : chatName(chat)}
         className="w-max h-max mb-4 ml-5 p-[0.10px] flex justify-center shadow-xl rounded-full relative cursor-pointer"
     >
         <ChatAvatar

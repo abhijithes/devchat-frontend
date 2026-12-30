@@ -114,9 +114,13 @@ Each person has one reaction per message. `useReact` shows it at once, and the s
 
 ## Tasks from messages
 
-Someone who manages a project can make a chat message into a task. The parts are in `src/components/message-task/`: the form (`CreateTaskDialog`), the tag under the message (`TaskTag`), the task beside the chat (`TaskPanel`) and the way back from a task to its message (`TaskSourceCard`, shown in `DetailedTaskView`). The form and the open task are in the address (`?createTask=<message>`, `?task=<task>`, read by `useTaskPanels`), so a phone's back button closes them.
+Someone who manages a project can make a chat message into a task. The parts are in `src/components/message-task/`: the form (`CreateTaskDialog`), the tag under the message (`TaskTag`), the task beside the chat (`TaskPanel`) and the way back from a task to its message (`TaskSourceCard`, shown in `DetailedTaskView`). The form and the open task are in the address (`?createTask=<message>`, `?task=<task>`, read by `useChatPanels`), so a phone's back button closes them.
 
 People in the chat and people in the project are often not the same. The server decides what each of them learns: `message.task.id` is null for someone who isn't in the project, and `task.source.canOpen` is false for someone who isn't in the chat. `message_task` tells an open chat that a message got a task or lost it.
+
+## Forwarding
+
+**Forward** in a message's menu opens `ForwardDialog` (in `src/components/chat-window/`) with the other chats of this person. It is in the address too (`?forward=<message>`, read by `useChatPanels`). The server makes the new messages and names neither the writer nor the first chat, so the app only gets `isForwarded` and shows "Forwarded" on top. Such a message can be deleted, but not edited.
 
 ## Group details
 

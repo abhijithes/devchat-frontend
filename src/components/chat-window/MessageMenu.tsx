@@ -141,7 +141,7 @@ export const MessageMenu = ({ part, items, reaction, anchor, align, sender, prev
                                 type="button"
                                 role="menuitem"
                                 onClick={() => press(item)}
-                                className={`flex-1 py-1.5 flex flex-col items-center gap-1.5 rounded-xl text-[13px] font-medium active:bg-zinc-100 transition-colors cursor-pointer ${
+                                className={`flex-1 py-1.5 flex flex-col items-center gap-1.5 rounded-xl text-[13px] leading-tight text-center font-medium active:bg-zinc-100 transition-colors cursor-pointer ${
                                     item.look === "main" ? "text-violet-700" : ""
                                 }`}
                             >
