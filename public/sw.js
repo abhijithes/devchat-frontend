@@ -28,7 +28,10 @@ const isInView = async () => (await openPages()).some((page) => page.visibilityS
 const APP_ICON = "/icon-192.png";
 
 const show = (title, options) =>
-    self.registration.showNotification(title, { icon: APP_ICON, badge: "/badge-96.png", ...options });
+    self.registration
+        .showNotification(title, { icon: APP_ICON, badge: "/badge-96.png", ...options })
+        // A plain one is better than none, whatever this browser didn't like about the pictures.
+        .catch(() => self.registration.showNotification(title, { ...options, icon: undefined }));
 
 const shownWith = (tag) => self.registration.getNotifications({ tag });
 
@@ -87,10 +90,7 @@ const toAddress = async (canvas) => {
     return `data:image/png;base64,${btoa(bytes.reduce((text, byte) => text + String.fromCharCode(byte), ""))}`;
 };
 
-/** The round picture of a person, or the first letter of the name, as everywhere in DevChat. */
-const pictureOf = async (from) => {
-    // Apple always shows the icon of the app.
-    if (mustShow || !from?.name?.trim()) return APP_ICON;
+const draw = async (from) => {
     try {
         const canvas = new OffscreenCanvas(PICTURE_SIZE, PICTURE_SIZE);
         const context = canvas.getContext("2d");
@@ -103,6 +103,15 @@ const pictureOf = async (from) => {
     } catch {
         return from.picture || APP_ICON;
     }
+};
+
+/** The round picture of a person, or the first letter of the name, as everywhere in DevChat. */
+const pictureOf = (from) => {
+    // Apple always shows the icon of the app.
+    if (mustShow || !from?.name?.trim()) return APP_ICON;
+    // Whatever takes long here must never hold back the message itself.
+    const tooLong = new Promise((resolve) => setTimeout(resolve, MAX_WAIT_MS + 1000, from.picture || APP_ICON));
+    return Promise.race([draw(from), tooLong]);
 };
 
 // ---------- chats ----------

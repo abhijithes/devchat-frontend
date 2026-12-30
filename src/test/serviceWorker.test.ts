@@ -26,6 +26,8 @@ const startWorker = (userAgent = CHROME) => {
         pages: [] as { visibilityState: string; postMessage: ReturnType<typeof vi.fn>; focus: () => void }[],
         opened: [] as string[],
         requests: [] as { url: string; body: unknown }[],
+        /** Which pictures the browser doesn't take. */
+        refuses: (_icon?: string) => false,
         /** Sends an event and gives back what the browser would wait for. */
         send: (type: string, event: object) => {
             let done: Promise<unknown> = Promise.resolve();
@@ -43,6 +45,7 @@ const startWorker = (userAgent = CHROME) => {
         addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
         registration: {
             showNotification: async (title: string, options: Omit<Shown, "title" | "close">) => {
+                if (worker.refuses(options.icon)) throw new TypeError("No");
                 const notification: Shown = { title, ...options, close: () => remove(notification) };
                 const index = worker.shown.findIndex(({ tag }) => tag && tag === options.tag);
                 // One with the same tag takes the place of the last.
@@ -64,7 +67,7 @@ const startWorker = (userAgent = CHROME) => {
         clients,
         fetch,
         FakeCanvas,
-        async (url: string) => ({ url, width: 400, height: 200 }),
+        (url: string) => (url.includes("never") ? new Promise(() => {}) : Promise.resolve({ url, width: 400, height: 200 })),
     );
     return worker;
 };
@@ -216,6 +219,21 @@ describe("the notification of a chat", () => {
         expect(worker.shown[0].icon).toBe(picture);
         await worker.push(chatMessage("Hi", { at: 3 }, { from: undefined }));
         expect(worker.shown[0].icon).toBe("/icon-192.png");
+    });
+
+    it("comes without the picture when drawing it takes forever or the browser refuses it", async () => {
+        vi.useFakeTimers();
+        const worker = startWorker();
+        worker.push(chatMessage("Hi", {}, { from: { name: "Ben", picture: "https://pictures.test/never.png" } }));
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(worker.shown).toEqual([]);
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(worker.shown).toMatchObject([{ body: "Hi", icon: "https://pictures.test/never.png" }]);
+        vi.useRealTimers();
+
+        worker.refuses = (icon) => !!icon;
+        await worker.push(chatMessage("Are you there?", { at: 2 }));
+        expect(worker.shown).toMatchObject([{ title: "Ben Roy", body: "Are you there?", icon: undefined, tag: "chat-room-1" }]);
     });
 
     it("changes without a sound, unless it was put away", async () => {
