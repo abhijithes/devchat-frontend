@@ -29,6 +29,15 @@ interface CallContextType extends CallView {
 
 const CallContext = createContext<CallContextType | undefined>(undefined);
 
+/** A call can ring before the chat list has loaded, so names are filled in once it is there. */
+const withNames = (view: CallView, chats: ChatsListType[]): CallView => {
+    const chat = chats.find(({ roomId }) => roomId === view.roomId);
+    if (!chat) return view;
+    const { peer, group } = view;
+    const person = peer && !peer.firstName && [...chat.allMembers, chat.user].find(({ _id }) => _id === peer._id);
+    return { ...view, peer: person || peer, group: group && (chat.name || group) };
+};
+
 const CallProvider = ({ children }: { children: ReactNode }) => {
     const { socket } = useSocket();
     const { usersInChat } = useUsersInChat();
@@ -86,7 +95,7 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
 
     const value = useMemo<CallContextType>(
         () => ({
-            ...view,
+            ...withNames(view, usersInChat),
             startCall,
             joinGroupCall,
             acceptCall,
@@ -97,7 +106,7 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
             groupCalls,
             latestCallLog,
         }),
-        [view, startCall, joinGroupCall, acceptCall, endCall, toggleMute, playSound, groupCalls, latestCallLog],
+        [view, usersInChat, startCall, joinGroupCall, acceptCall, endCall, toggleMute, playSound, groupCalls, latestCallLog],
     );
 
     return <CallContext.Provider value={value}>{children}</CallContext.Provider>;

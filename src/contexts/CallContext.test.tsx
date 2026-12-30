@@ -307,10 +307,11 @@ describe("calls", () => {
         });
 
         it("rings, and can be declined or joined later", async () => {
-            await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+            // The names come with the chat list, which may still be loading.
             fakeSocket.receive("call:group-ring", { callId: "g-1", roomId: "room-g", from: "u-ben" });
             state(call("u-ben"));
-            screen.getByRole("dialog", { name: "Group call in Team" });
+            await screen.findByRole("dialog", { name: "Group call in Team" });
+            screen.getByText("Ben Roy started a group call");
             await click("Decline call");
             expect(sent("call:quiet")).toEqual([{ callId: "g-1" }]);
 
