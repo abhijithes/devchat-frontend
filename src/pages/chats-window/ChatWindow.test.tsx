@@ -71,6 +71,35 @@ describe("an open chat", () => {
         expect(requests[0].authorization).toBe("Bearer token-of-asha");
     });
 
+    it("tells the server when nobody looks at it, and takes the notification away once someone does", async () => {
+        const close = vi.fn();
+        const registration = { getNotifications: async () => [{ close }] };
+        Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { getRegistration: async () => registration } });
+        const show = (state: DocumentVisibilityState) => {
+            vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+            document.dispatchEvent(new Event("visibilitychange"));
+        };
+        const told = () => fakeSocket.sent.filter(({ event }) => event === "looking").map(({ data }) => data);
+
+        await openChat();
+        fakeSocket.receive("connect");
+        expect(told()).toEqual([{ isLooking: true, endpoint: undefined }]);
+        await waitFor(() => expect(close).toHaveBeenCalled());
+
+        show("hidden");
+        expect(told()).toHaveLength(2);
+        expect(told()[1]).toEqual({ isLooking: false, endpoint: undefined });
+        close.mockClear();
+        fakeSocket.receive("receive_message", message("m-2", "Are you there?"));
+        await screen.findByText("Are you there?", bubble);
+        expect(close).not.toHaveBeenCalled();
+
+        show("visible");
+        expect(told()).toHaveLength(3);
+        await waitFor(() => expect(close).toHaveBeenCalled());
+        Reflect.deleteProperty(navigator, "serviceWorker");
+    });
+
     it("connects again with the new token after the password was changed, here or in another tab", async () => {
         await openChat();
         vi.useFakeTimers();

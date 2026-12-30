@@ -10,6 +10,7 @@ export const fakeSocket = {
     auth: ((send) => send({})) as (send: (data: { token?: string | null }) => void) => void,
     /** The token of each connection the app asked for. */
     connections: [] as (string | null | undefined)[],
+    connected: true,
     sent: [] as { event: string; data: unknown }[],
     connect: () => {
         fakeSocket.auth(({ token }) => fakeSocket.connections.push(token));

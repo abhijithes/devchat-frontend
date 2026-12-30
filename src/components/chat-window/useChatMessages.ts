@@ -7,6 +7,7 @@ import { useSocket } from "../../contexts/SocketBaseContext";
 import { getCallLogsByRoom } from "../../services/call-service";
 import { getMessages, markAsRead } from "../../services/chat-service";
 import type { CallLogPage, MessagePage } from "../../types/chat";
+import { isLeftToPhone, isLooking, watchLooking } from "../../utils/looking";
 import { closeNotifications } from "../../utils/pushNotifications";
 import { getUserPublicInfo } from "../../utils/token";
 import { changeMessages, messagesKey, putMessage, readBy, withReactions, withTask, withText, without, type EditedText } from "./messageCache";
@@ -42,8 +43,13 @@ const useMessages = (roomId: string | undefined) => {
     useEffect(() => {
         if (!roomId) return;
 
-        const markRead = () => {
+        // It stays while the chat is open in an app that nobody looks at.
+        const closeNotification = () => {
+            if (!isLooking()) return;
             closeNotifications(roomId).catch((err) => console.error("Could not close the notification:", err));
+        };
+        const markRead = () => {
+            closeNotification();
             markAsRead(roomId)
                 .then((hadMentions) => {
                     if (!hadMentions) return;
@@ -58,7 +64,7 @@ const useMessages = (roomId: string | undefined) => {
         const onMessage = (message: Message) => {
             putMessage(queryClient, message);
             if (message.senderId?._id === getUserPublicInfo()?.id) return;
-            receiveSound.play().catch((err) => console.error(err));
+            if (!isLeftToPhone()) receiveSound.play().catch((err) => console.error(err));
             markRead();
         };
         const onUpdated = ({ id, roomId, ...edited }: EditedText & { id: string; roomId: string }) =>
@@ -74,6 +80,7 @@ const useMessages = (roomId: string | undefined) => {
         const onReactions = ({ id, roomId, reactions }: { id: string; roomId: string; reactions: Reaction[] }) =>
             changeMessages(queryClient, roomId, withReactions(id, reactions));
 
+        const stopWatching = watchLooking(closeNotification);
         socket.on("connect", markRead);
         socket.on("receive_message", onMessage);
         socket.on("message_updated", onUpdated);
@@ -82,6 +89,7 @@ const useMessages = (roomId: string | undefined) => {
         socket.on("message_task", onTask);
         socket.on("message_reactions", onReactions);
         return () => {
+            stopWatching();
             socket.off("connect", markRead);
             socket.off("receive_message", onMessage);
             socket.off("message_updated", onUpdated);
