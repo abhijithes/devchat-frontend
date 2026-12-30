@@ -25,8 +25,107 @@ const openPages = () => clients.matchAll({ type: "window", includeUncontrolled: 
 
 const isInView = async () => (await openPages()).some((page) => page.visibilityState === "visible");
 
+const APP_ICON = "/icon-192.png";
+
 const show = (title, options) =>
-    self.registration.showNotification(title, { icon: "/icon-192.png", badge: "/badge-96.png", ...options });
+    self.registration.showNotification(title, { icon: APP_ICON, badge: "/badge-96.png", ...options });
+
+const shownWith = (tag) => self.registration.getNotifications({ tag });
+
+const takeAway = async (tag) => (await shownWith(tag)).forEach((notification) => notification.close());
+
+// ---------- whose picture ----------
+
+const PICTURE_SIZE = 192;
+const MAX_WAIT_MS = 3000;
+
+// The same as in src/components/userIcon/Avatar.tsx: red, blue, green, yellow, purple, pink, indigo and teal.
+const COLORS = [
+    ["#c10007", "#ff6467"],
+    ["#1447e6", "#51a2ff"],
+    ["#008236", "#05df72"],
+    ["#a65f00", "#fdc700"],
+    ["#8200db", "#c27aff"],
+    ["#c6005c", "#fb64b6"],
+    ["#432dd7", "#7c86ff"],
+    ["#00786f", "#00d5be"],
+];
+const colorsOf = (name) => COLORS[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % COLORS.length];
+
+/** Null when the picture is gone, isn't one or takes too long. */
+const load = async (url) => {
+    const answer = await fetch(url, { signal: AbortSignal.timeout(MAX_WAIT_MS) });
+    return answer.ok ? createImageBitmap(await answer.blob()) : null;
+};
+
+// A TypeError means that this file may not read the picture. The browser itself still can.
+const orNull = (error) => {
+    if (error instanceof TypeError) throw error;
+    return null;
+};
+
+const drawPhoto = (context, photo) => {
+    const scale = PICTURE_SIZE / Math.min(photo.width, photo.height);
+    const [width, height] = [photo.width * scale, photo.height * scale];
+    context.drawImage(photo, (PICTURE_SIZE - width) / 2, (PICTURE_SIZE - height) / 2, width, height);
+};
+
+const drawLetter = (context, name) => {
+    const gradient = context.createLinearGradient(0, 0, PICTURE_SIZE, 0);
+    colorsOf(name).forEach((color, index) => gradient.addColorStop(index, color));
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, PICTURE_SIZE, PICTURE_SIZE);
+    context.fillStyle = "#ffffff";
+    context.font = `bold ${PICTURE_SIZE / 2}px sans-serif`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText([...name.trim()][0].toUpperCase(), PICTURE_SIZE / 2, PICTURE_SIZE * 0.53);
+};
+
+const toAddress = async (canvas) => {
+    const bytes = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer());
+    return `data:image/png;base64,${btoa(bytes.reduce((text, byte) => text + String.fromCharCode(byte), ""))}`;
+};
+
+/** The round picture of a person, or the first letter of the name, as everywhere in DevChat. */
+const pictureOf = async (from) => {
+    // Apple always shows the icon of the app.
+    if (mustShow || !from?.name?.trim()) return APP_ICON;
+    try {
+        const canvas = new OffscreenCanvas(PICTURE_SIZE, PICTURE_SIZE);
+        const context = canvas.getContext("2d");
+        context.arc(PICTURE_SIZE / 2, PICTURE_SIZE / 2, PICTURE_SIZE / 2, 0, 2 * Math.PI);
+        context.clip();
+        const photo = from.picture && (await load(from.picture).catch(orNull));
+        if (photo) drawPhoto(context, photo);
+        else drawLetter(context, from.name);
+        return await toAddress(canvas);
+    } catch {
+        return from.picture || APP_ICON;
+    }
+};
+
+// ---------- chats ----------
+
+// One notification for each chat. The server sends all of it every time, the newest message first.
+const onChat = async ({ chat, title, body, url, from }) => {
+    // Also in src/utils/pushNotifications.ts, for when the chat is opened.
+    const tag = `chat-${chat.id}`;
+    if (chat.event === "read") return takeAway(tag);
+
+    const name = Number(chat.count) === 1 ? title : `${title} (${chat.count})`;
+    const data = { url, chat };
+    // Safari keeps the older ones beside it, so there each has only its own message.
+    if (mustShow) return show(name, { body: body.split("\n")[0], tag, data });
+
+    const icon = await pictureOf(from);
+    const [current] = await shownWith(tag);
+    // They put it away already.
+    if (chat.event === "changed" && !current) return;
+    // The push services don't always keep the order.
+    if (current?.data?.chat?.at > chat.at) return;
+    return show(name, { body, tag, icon, data, renotify: chat.event === "messages" });
+};
 
 // ---------- calls ----------
 
@@ -36,7 +135,7 @@ const finished = new Set();
 const tagOf = (callId) => `call-${callId}`;
 
 const isStillShown = async (tag) =>
-    (await self.registration.getNotifications({ tag })).some((notification) => notification.data?.call?.event === "ring");
+    (await shownWith(tag)).some((notification) => notification.data?.call?.event === "ring");
 
 const actionsOf = (call) => {
     if (call.isGroup) return [{ action: "answer", title: "Join" }, { action: "close", title: "Not now" }];
@@ -67,11 +166,6 @@ const ring = async ({ title, body, url, call }) => {
     }
 };
 
-const stopRinging = async (callId) => {
-    const notifications = await self.registration.getNotifications({ tag: tagOf(callId) });
-    notifications.forEach((notification) => notification.close());
-};
-
 const onCall = async (message) => {
     const { call, title, body, url } = message;
     if (call.event === "ring") return ring(message);
@@ -81,10 +175,19 @@ const onCall = async (message) => {
     if (call.event === "missed" && (mustShow || !(await isInView()))) {
         return show(title, { body, tag: tagOf(call.id), data: { url, call } });
     }
-    return stopRinging(call.id);
+    return takeAway(tagOf(call.id));
 };
 
 // ---------- everything ----------
+
+const onMessage = async (message) => {
+    // Some about chats also have a call, for browsers with an older version of this file.
+    if (message.chat) return onChat(message);
+    if (message.call) return onCall(message);
+    // Without a tag, so that news about one thing doesn't take the place of another.
+    const { title = "DevChat", body = "", url = "/", from } = message;
+    return show(title, { body, icon: await pictureOf(from), data: { url } });
+};
 
 self.addEventListener("push", (event) => {
     if (!event.data) return;
@@ -96,16 +199,7 @@ self.addEventListener("push", (event) => {
         message = { body: event.data.text() };
     }
 
-    event.waitUntil(
-        message.call
-            ? onCall(message)
-            : show(message.title || "DevChat", {
-                  body: message.body || "",
-                  tag: "devchat-notification",
-                  renotify: true,
-                  data: { url: message.url || "/" },
-              })
-    );
+    event.waitUntil(onMessage(message));
 });
 
 /** Shows a page in the DevChat that is open, without loading it again, because that would end a call. */

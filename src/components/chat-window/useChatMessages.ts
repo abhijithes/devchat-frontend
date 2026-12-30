@@ -7,6 +7,7 @@ import { useSocket } from "../../contexts/SocketBaseContext";
 import { getCallLogsByRoom } from "../../services/call-service";
 import { getMessages, markAsRead } from "../../services/chat-service";
 import type { CallLogPage, MessagePage } from "../../types/chat";
+import { closeNotifications } from "../../utils/pushNotifications";
 import { getUserPublicInfo } from "../../utils/token";
 import { changeMessages, messagesKey, putMessage, readBy, withReactions, withTask, withText, without, type EditedText } from "./messageCache";
 
@@ -42,6 +43,7 @@ const useMessages = (roomId: string | undefined) => {
         if (!roomId) return;
 
         const markRead = () => {
+            closeNotifications(roomId).catch((err) => console.error("Could not close the notification:", err));
             markAsRead(roomId)
                 .then((hadMentions) => {
                     if (!hadMentions) return;
