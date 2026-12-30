@@ -27,7 +27,7 @@ const startWorker = (userAgent = CHROME) => {
         opened: [] as string[],
         requests: [] as { url: string; body: unknown }[],
         /** Which pictures the browser doesn't take. */
-        refuses: (_icon?: string) => false,
+        refuses: (() => false) as (icon?: string) => boolean,
         /** Sends an event and gives back what the browser would wait for. */
         send: (type: string, event: object) => {
             let done: Promise<unknown> = Promise.resolve();
