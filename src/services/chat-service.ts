@@ -56,6 +56,12 @@ export const sendMessage = async (message: NewMessage): Promise<Message | undefi
     return data.data;
 };
 
+/** Sends a message on to other chats. Answers the new messages, one for each chat. */
+export const forwardMessage = async (messageId: string, roomIds: string[]): Promise<Message[]> => {
+    const { data } = await api.post<{ data: Message[] }>(endpoints.forwardMessage, { messageId, roomIds });
+    return data.data;
+};
+
 export const updateMessage = async ({ id, text }: { id: string; text: string }): Promise<void> => {
     await api.patch(endpoints.updateMessage(id), { text });
 };

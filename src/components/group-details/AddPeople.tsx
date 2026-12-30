@@ -1,38 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { Check, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { BaseUserInfo } from "../../constant/types";
 import { useUsersInChat } from "../../contexts/chatListContext";
 import { addGroupMembers, getUserslist } from "../../services/chat-service";
 import type { ChatsListType } from "../../types/chat";
+import { fullName } from "../../utils/fullName";
 import { getUserPublicInfo } from "../../utils/token";
+import CheckOption from "../chats/CheckOption";
 import Spinner from "../loaders/Spinner";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
-import Avatar from "../userIcon/Avatar";
 import { useGroupChange } from "./useGroupChange";
-
-const PersonOption = ({ person, checked, onToggle }: { person: BaseUserInfo; checked: boolean; onToggle: () => void }) => (
-    <li>
-        <label className="flex items-center gap-3.5 p-2 pr-3 rounded-xl cursor-pointer hover:bg-zinc-100 has-focus-visible:ring-2 has-focus-visible:ring-violet-500 transition-colors">
-            <Avatar name={person.firstName} picture={person.profilePicture} style="size-11" />
-            <span className="flex-1 min-w-0">
-                <span className="block truncate text-[15px] font-medium">
-                    {person.firstName} {person.lastName}
-                </span>
-                <span className="block truncate text-[13px] text-zinc-500">{person.email}</span>
-            </span>
-            <input type="checkbox" checked={checked} onChange={onToggle} className="sr-only" />
-            <span
-                aria-hidden="true"
-                className={`size-5.5 shrink-0 centered rounded-md border-2 transition-colors ${
-                    checked ? "bg-linear-to-tr from-cyan-300 to-blue-700 border-blue-600 text-white" : "border-gray-400"
-                }`}
-            >
-                {checked && <Check size={14} strokeWidth={3} />}
-            </span>
-        </label>
-    </li>
-);
 
 /** Everyone in your chats, once. The people you know come up before you search. */
 const peopleInChats = (chats: ChatsListType[]) => {
@@ -111,7 +89,15 @@ const AddPeople = ({ chat, onDone }: { chat: ChatsListType; onDone: () => void }
                 )}
                 <ul>
                     {people.map((person) => (
-                        <PersonOption key={person._id} person={person} checked={isChosen(person)} onToggle={() => toggle(person)} />
+                        <CheckOption
+                            key={person._id}
+                            title={fullName(person)}
+                            note={person.email}
+                            name={person.firstName}
+                            picture={person.profilePicture}
+                            checked={isChosen(person)}
+                            onToggle={() => toggle(person)}
+                        />
                     ))}
                 </ul>
             </div>

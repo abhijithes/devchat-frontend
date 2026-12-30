@@ -3,10 +3,12 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import ChatHeader from "../../components/chat-window/ChatHeader";
 import ChatTimeline from "../../components/chat-window/ChatTimeline";
 import FloatingButtons from "../../components/chat-window/FloatingButtons";
+import ForwardDialog from "../../components/chat-window/ForwardDialog";
 import MessageInput, { type NewMessage } from "../../components/chat-window/MessageInput";
 import { distanceToBottom, NEAR_BOTTOM_PX } from "../../components/chat-window/scrolling";
 import TypingIndicator from "../../components/chat-window/TypingIndicator";
 import { useChatMessages } from "../../components/chat-window/useChatMessages";
+import { useChatPanels } from "../../components/chat-window/useChatPanels";
 import { quoteOf } from "../../components/chat-window/messagePreview";
 import { useJumpToMessage } from "../../components/chat-window/useJumpToMessage";
 import { useEditMessage } from "../../components/chat-window/useMessageActions";
@@ -18,7 +20,6 @@ import Spinner from "../../components/loaders/Spinner";
 import CreateTaskDialog from "../../components/message-task/CreateTaskDialog";
 import TaskPanel from "../../components/message-task/TaskPanel";
 import { useManagedProjects } from "../../components/message-task/useManagedProjects";
-import { useTaskPanels } from "../../components/message-task/useTaskPanels";
 import { MessageSounds } from "../../constant/audio-files";
 import type { CallRecord, Message } from "../../constant/messages";
 import { useCall } from "../../contexts/CallContext";
@@ -86,8 +87,9 @@ const ChatWindow = () => {
     const { people, canCallEveryone } = mentionable(activeChat, getUserPublicInfo()?.id);
 
     const canCreateTasks = useManagedProjects().length > 0;
-    const panels = useTaskPanels();
+    const panels = useChatPanels();
     const messageForTask = canCreateTasks && messages.find(({ _id }) => _id === panels.messageId);
+    const messageToForward = messages.find(({ _id }) => _id === panels.forwardId);
 
     // At the top, older messages are loaded above the ones that are in view.
     const handleScroll = async () => {
@@ -188,6 +190,7 @@ const ChatWindow = () => {
                         myId={getUserPublicInfo()?.id}
                         isGroup={activeChat?.type === "group"}
                         onReply={handleReply}
+                        onForward={({ _id }) => panels.forward(_id)}
                         onOpenMessage={openMessage}
                         onEditMessage={startEditing}
                         onRetry={retry}
@@ -235,6 +238,9 @@ const ChatWindow = () => {
                     chatMembers={activeChat?.allMembers ?? []}
                     onClose={panels.close}
                 />
+            )}
+            {messageToForward && (
+                <ForwardDialog key={messageToForward._id} message={messageToForward} onClose={panels.close} />
             )}
             <TaskPanel taskId={panels.taskId} onClose={panels.close} />
         </section>

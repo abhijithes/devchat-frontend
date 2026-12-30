@@ -43,6 +43,8 @@ export interface Message {
     readby?: string[];
     isEdited?: boolean;
     messageType: "text" | "code" | "voice";
+    /** It came from another chat. Its writer isn't known here. */
+    isForwarded?: boolean;
     /** It was made into a task. The id is null for someone who isn't in the task's project. */
     task?: MessageTask | null;
     replyTo?: MessageQuote | null;

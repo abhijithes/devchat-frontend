@@ -1,10 +1,11 @@
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 /**
- * The form for a new task (?createTask=<message>) and an open task (?task=<task>) are part
- * of the chat's address, so the back button of a phone closes them.
+ * What opens over the chat is part of its address, so the back button of a phone closes it:
+ * the form for a new task (?createTask=<message>), an open task (?task=<task>) and the
+ * chats to forward to (?forward=<message>).
  */
-export const useTaskPanels = () => {
+export const useChatPanels = () => {
     const [params] = useSearchParams();
     const { state } = useLocation();
     const navigate = useNavigate();
@@ -21,8 +22,11 @@ export const useTaskPanels = () => {
         taskId: params.get("task"),
         /** The message that is being made into a task. */
         messageId: params.get("createTask"),
+        /** The message that is being forwarded. */
+        forwardId: params.get("forward"),
         openTask: (taskId: string) => open(`?task=${taskId}`),
         createTask: (messageId: string) => open(`?createTask=${messageId}`),
+        forward: (messageId: string) => open(`?forward=${messageId}`),
         close,
     };
 };

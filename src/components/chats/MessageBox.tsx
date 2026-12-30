@@ -1,4 +1,4 @@
-import { ChevronDown, Copy, Pencil, Reply, SquareCheck, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, Forward, Pencil, Reply, SquareCheck, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Message } from "../../constant/messages";
 import { namesIn } from "../../utils/mentions";
@@ -29,6 +29,7 @@ interface MessageBoxProps {
     align: "right" | "left";
     isGroup: boolean;
     onReply: (msg: Message) => void;
+    onForward: (msg: Message) => void;
     /** Goes to another message of this chat. */
     onOpenMessage: (messageId: string) => void;
     onEditMessage: (msg: Message) => void;
@@ -47,6 +48,7 @@ const MessageBox: React.FC<MessageBoxProps> = ({
     align,
     isGroup,
     onReply,
+    onForward,
     onOpenMessage,
     onEditMessage,
     onRetry,
@@ -106,18 +108,16 @@ const MessageBox: React.FC<MessageBoxProps> = ({
     const isOwn = align === "right" && isSaved;
     const menuItems: MenuItem[] = [];
     if (reply) menuItems.push({ label: "Reply", icon: Reply, onPress: reply });
+    if (isSaved) menuItems.push({ label: "Forward", icon: Forward, onPress: () => onForward(message) });
     if (openableTask) {
         menuItems.push({ label: "Open task", icon: SquareCheck, look: "main", onPress: () => onOpenTask(openableTask) });
     } else if (!task && isSaved && canCreateTasks) {
         menuItems.push({ label: "Create task", icon: SquareCheck, look: "main", onPress: () => onCreateTask(message) });
     }
     if (text) menuItems.push({ label: "Copy", icon: Copy, onPress: handleCopy });
-    if (isOwn) {
-        menuItems.push(
-            { label: "Edit", icon: Pencil, onPress: () => onEditMessage(message) },
-            { label: "Delete", icon: Trash2, look: "danger", onPress: openDeleteModel },
-        );
-    }
+    // The server doesn't change what says "Forwarded".
+    if (isOwn && !message.isForwarded) menuItems.push({ label: "Edit", icon: Pencil, onPress: () => onEditMessage(message) });
+    if (isOwn) menuItems.push({ label: "Delete", icon: Trash2, look: "danger", onPress: openDeleteModel });
 
     const time = <MessageTime message={message} isMine={align === "right"} />;
 
@@ -185,6 +185,12 @@ const MessageBox: React.FC<MessageBoxProps> = ({
                         className={`outline-none touch-pan-y pointer-coarse:select-none [-webkit-touch-callout:none] ${isHighlighted ? "ring-3 ring-violet-600" : ""} bg-white p-1 flex md:gap-1 lg:gap-3 flex-col rounded-lg md:rounded-2xl hover:bg-zinc-200 transition-[box-shadow] duration-500 max-w-[78vw] md:max-w-100 lg:max-w-150 ${link ? "min-w-61 md:min-w-90" : message.replyTo ? "min-w-52" : ""} ${align === "right" ? (showAvatar ? "rounded-tr-none md:rounded-tr-none chat-message-before-element-2" : "rounded-tr-none md:rounded-tr-none") : showAvatar ? "rounded-tl-none md:rounded-tl-none chat-message-before-element" : "rounded-tl-none md:rounded-tl-none"}`}
                     >
                         <div className="message break-words overflow-hidden">
+                            {message.isForwarded && (
+                                <p className="flex items-center gap-1.5 px-1 md:px-3 pt-1 pb-0.5 text-[13px] text-zinc-600">
+                                    <Forward size={15} className="shrink-0" />
+                                    Forwarded
+                                </p>
+                            )}
                             {message.replyTo && <QuoteInMessage quote={message.replyTo} onOpen={onOpenMessage} />}
                             <AttachmentBox files={message.files} />
                             {message.messageType === "code" && <CodeMessage content={text} />}

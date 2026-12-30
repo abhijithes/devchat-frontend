@@ -16,6 +16,7 @@ interface ChatTimelineProps {
     myId?: string;
     isGroup: boolean;
     onReply: (message: Message) => void;
+    onForward: (message: Message) => void;
     /** Goes to another message of this chat. */
     onOpenMessage: (messageId: string) => void;
     onEditMessage: (message: Message) => void;
