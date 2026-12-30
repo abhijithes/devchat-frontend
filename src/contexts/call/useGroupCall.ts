@@ -116,6 +116,8 @@ export const useGroupCall = (running: RunningCall, socket: Socket, chats: { curr
                 ...old.filter((item) => item.roomId !== roomId),
                 ...(call ? [call] : []),
             ]);
+            // A list that is still on its way may be older than this.
+            if (queryClient.isFetching({ queryKey: KEY })) queryClient.invalidateQueries({ queryKey: KEY });
             if (call) return;
 
             // It ended, so it is in the history of the chat now.

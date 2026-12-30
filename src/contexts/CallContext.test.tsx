@@ -282,7 +282,10 @@ describe("calls", () => {
 
     describe("in a group", () => {
         const call = (...people: string[]) => ({ callId: "g-1", roomId: "room-g", startedBy: "u-ben", startedAt: new Date().toISOString(), people });
-        const state = (now: object | null) => fakeSocket.receive("call:group", { roomId: "room-g", call: now });
+        const state = (now: object | null) => {
+            server.use(http.get(`${API}/call/groups`, () => HttpResponse.json({ calls: now ? [now] : [] })));
+            fakeSocket.receive("call:group", { roomId: "room-g", call: now });
+        };
         const serverLetsIn = () =>
             server.use(http.post(`${API}/call/groups/room-g/join`, () => HttpResponse.json({ call: call("u-ben", me.id), access })));
 
@@ -316,7 +319,7 @@ describe("calls", () => {
             expect(sent("call:quiet")).toEqual([{ callId: "g-1" }]);
 
             state(call("u-ben", "u-cara"));
-            screen.getByText("Ben and Cara");
+            await screen.findByText("Ben and Cara");
             serverLetsIn();
             await click("Join");
             await waitFor(() => expect(liveKit.joined).toHaveLength(1));
