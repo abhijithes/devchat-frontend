@@ -190,10 +190,13 @@ A chat can have several boards, on which everyone in it draws at once. The board
 | `BoardMenu`, `BoardPeople`, `BoardCall` | In that bar: the boards of the chat and what can be done with this one, who is there, and the call |
 | `BoardButton`, `BoardBar` | In the chat: opening the latest board, and joining others who are on one |
 | `BoardCanvas` | The only file that knows Excalidraw, with `board.css` for its colors and `BoardPictures` for its pictures |
+| `boardMotion.ts`, `BoardPointers` | Move what others draw, and their pointers, from one update to the next |
 | `BoardSync` | Keeps the board the same on every screen. Knows nothing of Excalidraw or React |
 | `boardChanges.ts` | What changed about one element, and putting that on another copy. The server has the same rules |
 
-**Syncing:** `BoardSync` remembers what the server has. Whenever something moves on the canvas, it compares the two and sends what is newer here, one message at a time, so a slow connection sends less often and more at once. After a lost connection it does the same. Every element has a `version`, and the higher one counts on every screen. Someone who leaves a board with something unsent stays in the background until it is sent.
+**Syncing:** `BoardSync` remembers what the server has. Whenever something moves on the canvas, it compares the two and sends what is newer here, up to 20 times a second. It doesn't wait for the answer to the message before, because then someone far from the server would only send three or four times a second. When someone else was faster, it starts again from what the server has. After a lost connection it does the same. Every element has a `version`, and the higher one counts on every screen. Someone who leaves a board with something unsent stays in the background until it is sent.
+
+**Smooth movements:** 20 updates a second still look like jumps, so `BoardMotion` shows the way between two of them, at the speed of the screen. Each of these steps has the `version` of the update that it leads to and a higher `versionNonce`, so it never counts as something new to send. A press on the board first puts everything where it is going. The pointers are plain elements above the board that the browser moves by itself. Excalidraw would draw its whole upper layer again for each step.
 
 **Undo** only takes back what this person did. That is what `CaptureUpdateAction.NEVER` is for.
 

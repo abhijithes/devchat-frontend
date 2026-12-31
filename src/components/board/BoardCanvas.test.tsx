@@ -1,5 +1,5 @@
 import type { ExcalidrawImperativeAPI, ExcalidrawProps } from "@excalidraw/excalidraw/types";
-import { act, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderApp, signIn } from "../../test/helpers";
@@ -106,7 +106,9 @@ describe("the board, in the real Excalidraw", () => {
         await waitFor(() => expect(shown()).toEqual(["a"]));
 
         fakeSocket.receive("board:changed", { boardId: "b-1", changes: [{ id: "a", base: [3, 50], set: { x: 70, version: 4, versionNonce: 1 } }] });
-        expect(api().getSceneElements()[0]).toMatchObject({ x: 70, width: 100, version: 4 });
+        // It moves there, and undo and syncing only know the place where it ends.
+        expect(api().getSceneElements()[0].x).toBe(10);
+        await waitFor(() => expect(api().getSceneElements()[0]).toMatchObject({ x: 70, width: 100, version: 4, versionNonce: 1 }));
         const { id, ...fields } = box("b", { index: "a2", type: "text", text: "Plan", originalText: "Plan", fontSize: 20, fontFamily: 5, textAlign: "left", verticalAlign: "top", containerId: null, autoResize: true, lineHeight: 1.25 });
         fakeSocket.receive("board:changed", { boardId: "b-1", changes: [{ id, set: fields }] });
         expect(shown()).toEqual(["a", "b"]);
@@ -136,12 +138,24 @@ describe("the board, in the real Excalidraw", () => {
 
     it("shows where the others point, and moves there", async () => {
         await open([box("a")]);
-        const pointer = { boardId: "b-1", socketId: "tab-2", x: 500, y: 400, tool: "laser", button: "down" };
+        const pointer = { boardId: "b-1", socketId: "tab-2", x: 500, y: 400, tool: "pointer", button: "up" };
         expect(handle.current?.goTo("u-ben")).toBe(false);
+        const tag = screen.getByText("Ben").closest<HTMLElement>("div[hidden]");
         fakeSocket.receive("board:pointer", pointer);
+        expect(tag?.hidden).toBe(false);
+        expect(tag?.style.transition).toBe("none");
+        const first = tag?.style.transform;
+        fakeSocket.receive("board:pointer", { ...pointer, x: 520, button: "down" });
+        expect(tag?.style.transition).toMatch(/^transform \d+ms linear$/);
+        expect(tag?.hasAttribute("data-down")).toBe(true);
+        expect(first).toMatch(/^translate3d/);
+        // Excalidraw only draws the trail of a laser.
+        expect([...api().getAppState().collaborators.values()].map(({ pointer: drawn }) => drawn)).toEqual([undefined]);
+
+        fakeSocket.receive("board:pointer", { ...pointer, tool: "laser", button: "down" });
         const [collaborator, ...more] = [...api().getAppState().collaborators.values()];
         expect(more).toEqual([]);
-        expect(collaborator).toMatchObject({ username: "Ben", pointer: { x: 500, y: 400, tool: "laser" }, button: "down" });
+        expect(collaborator).toMatchObject({ username: "Ben", pointer: { x: 500, y: 400, tool: "laser", renderCursor: false }, button: "down" });
         act(() => expect(handle.current?.goTo("u-ben")).toBe(true));
         const { width, scrollX, zoom } = api().getAppState();
         expect(scrollX).toBeCloseTo(width / 2 / zoom.value - 500);

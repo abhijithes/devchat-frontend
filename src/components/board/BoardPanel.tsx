@@ -26,12 +26,15 @@ import { useNewMessages } from "./useNewMessages";
 declare global {
     interface Window {
         EXCALIDRAW_ASSET_PATH?: string | string[];
+        EXCALIDRAW_THROTTLE_RENDER?: boolean;
     }
 }
 
 // Where Excalidraw finds its fonts: public/board/fonts. It reads this when it loads. The large one for Chinese
 // isn't there and comes from Excalidraw's own address, for the few who need it.
 window.EXCALIDRAW_ASSET_PATH = "/board/";
+// Draws once per picture of the screen, also when several changes arrive in between.
+window.EXCALIDRAW_THROTTLE_RENDER = true;
 
 const BoardCanvas = lazy(() => import("./BoardCanvas"));
 
