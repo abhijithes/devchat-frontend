@@ -91,6 +91,10 @@ export const endpoints = {
     // What a link to GitHub leads to
     githubCard: `${current_url}/github/card`,
 
+    // Whiteboards
+    boardsOf: (roomId: string) => `${current_url}/board/room/${roomId}`,
+    board: (id: string) => `${current_url}/board/${id}`,
+
     // call endpoints
     getIceServers: `${current_url}/call/ice-servers`,
     getCallSound: (callId: string) => `${current_url}/call/sound/${callId}`,

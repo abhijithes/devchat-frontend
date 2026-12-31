@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useCall } from "../../contexts/CallContext";
+import { useIsBoardShown } from "../board/boardShown";
 import CallScreen from "./CallScreen";
 import SmallCall from "./SmallCall";
 import { useCallTones } from "./useCallTones";
@@ -17,7 +18,13 @@ const CallOverlay = () => {
         if (isOver) setIsSmall(false);
     }, [isOver]);
 
-    if (state === "idle") return null;
+    // The bar above a whiteboard has the call then, and it stays small afterwards.
+    const isBoardShown = useIsBoardShown();
+    useEffect(() => {
+        if (isBoardShown && !isOver) setIsSmall(true);
+    }, [isBoardShown, isOver]);
+
+    if (state === "idle" || (isBoardShown && !isOver)) return null;
 
     return createPortal(
         isSmall && !isOver ? <SmallCall onOpen={() => setIsSmall(false)} /> : <CallScreen onMinimize={() => setIsSmall(true)} />,

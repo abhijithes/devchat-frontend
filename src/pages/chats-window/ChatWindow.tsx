@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
+import BoardPanel from "../../components/board/BoardPanel";
+import { useBoardNews } from "../../components/board/useBoards";
 import ChatHeader from "../../components/chat-window/ChatHeader";
 import ChatTimeline from "../../components/chat-window/ChatTimeline";
 import FloatingButtons from "../../components/chat-window/FloatingButtons";
@@ -39,6 +41,7 @@ const ChatWindow = () => {
     const chatMessages = useChatMessages(roomId);
     const { messages, calls, isLoading, isFetchingOlder, hasOlder, loadOlder } = chatMessages;
     const typing = useTypingUsers(roomId);
+    useBoardNews(roomId);
     const [sendSound] = useState(() => new Audio(MessageSounds.sent));
     const { outbox, send, retry, discard } = useSendMessage(roomId, () => {
         sendSound.play().catch((err) => console.error(err));
@@ -113,6 +116,11 @@ const ChatWindow = () => {
         setReplyingToId(null);
     };
 
+    /** Something that the app writes for this person, such as the link to a whiteboard. */
+    const sendText = (text: string) => {
+        if (roomId) send({ roomId, text, files: [], messageType: "text" });
+    };
+
     const handleReply = ({ _id }: Message) => {
         setEditing(null);
         setReplyingToId(_id);
@@ -147,6 +155,7 @@ const ChatWindow = () => {
         if (activeChat && activeChat.type !== "group") startCall(activeChat.user, activeChat.roomId, call.kind);
     };
 
+    const canWrite = !!activeChat && (activeChat.type === "group" || !activeChat.user.removed);
     const isEmpty = messages.length + calls.length + outbox.length === 0;
 
     return (
@@ -206,7 +215,7 @@ const ChatWindow = () => {
                 <div ref={bottomRef}></div>
             </div>
 
-            {!activeChat ? null : activeChat.type !== "group" && activeChat.user.removed ? (
+            {!activeChat ? null : !canWrite ? (
                 <p className="inset-x-2 md:inset-x-0 bg-white border border-zinc-300 rounded-2xl p-5 text-center text-sm text-zinc-500 absolute bottom-5 z-20">
                     This person has removed their account. You can still read your messages.
                 </p>
@@ -241,6 +250,15 @@ const ChatWindow = () => {
             )}
             {messageToForward && (
                 <ForwardDialog key={messageToForward._id} message={messageToForward} onClose={panels.close} />
+            )}
+            {activeChat && panels.boardId && (
+                <BoardPanel
+                    chat={activeChat}
+                    boardId={panels.boardId}
+                    onSwitch={panels.switchBoard}
+                    onClose={panels.close}
+                    onSend={canWrite ? sendText : undefined}
+                />
             )}
             <TaskPanel taskId={panels.taskId} onClose={panels.close} />
         </section>

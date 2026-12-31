@@ -1,0 +1,42 @@
+/* Excalidraw in the colors of DevChat. Tailwind's colors turn around in the dark theme by themselves
+   (dark-palette.ts), so most lines fit both. ":root" makes these win over Excalidraw's own, also in the
+   dialogs that it puts beside the board. */
+:root .excalidraw,
+:root .excalidraw.theme--dark {
+  --color-primary: var(--color-zinc-900);
+  --color-primary-darker: var(--color-zinc-800);
+  --color-primary-darkest: var(--color-zinc-700);
+  --color-primary-hover: var(--color-zinc-800);
+  --color-primary-light: var(--color-zinc-200);
+  --color-primary-light-darker: var(--color-zinc-300);
+  --color-brand-hover: var(--color-zinc-700);
+  --color-brand-active: var(--color-zinc-800);
+  --color-surface-lowest: var(--color-white);
+  --color-surface-low: var(--color-zinc-100);
+  --color-surface-mid: var(--color-zinc-50);
+  --color-surface-high: var(--color-zinc-100);
+  --color-slider-track: var(--color-zinc-200);
+  /* The chosen tool, as the chosen page in the navigation bar */
+  --color-surface-primary-container: var(--color-violet-100);
+  --color-on-primary-container: var(--color-violet-700);
+  --button-hover-bg: var(--color-zinc-100);
+  --default-border-color: var(--color-zinc-200);
+  --sidebar-border-color: var(--color-zinc-200);
+  --link-color: var(--color-violet-700);
+  --border-radius-lg: 0.75rem;
+}
+
+/* One step further, because the bars themselves are lighter than the page here */
+:root .excalidraw.theme--dark {
+  --island-bg-color: var(--color-zinc-100);
+  --color-surface-high: var(--color-zinc-200);
+  --button-hover-bg: var(--color-zinc-200);
+  --default-border-color: var(--color-zinc-300);
+}
+
+/* The bar above the board shows who is there. Collections of shapes would only be kept in one browser. */
+:root .excalidraw .UserList__wrapper,
+:root .excalidraw .UserList-Wrapper,
+:root .excalidraw .sidebar-trigger {
+  display: none;
+}

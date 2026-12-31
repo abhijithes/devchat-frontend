@@ -19,6 +19,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
+    "@excalidraw/excalidraw": "^0.18.1",
     "@mui/icons-material": "^7.3.2",
     "@mui/material": "^7.3.2",
     "@react-oauth/google": "^0.13.5",

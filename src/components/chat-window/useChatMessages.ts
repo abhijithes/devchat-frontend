@@ -10,6 +10,7 @@ import type { CallLogPage, MessagePage } from "../../types/chat";
 import { isLeftToPhone, isLooking, watchLooking } from "../../utils/looking";
 import { closeNotifications } from "../../utils/pushNotifications";
 import { getUserPublicInfo } from "../../utils/token";
+import { isBoardShown, watchBoardShown } from "../board/boardShown";
 import { changeMessages, messagesKey, putMessage, readBy, withReactions, withTask, withText, without, type EditedText } from "./messageCache";
 
 /** Pages are loaded newest first and shown oldest first. */
@@ -49,6 +50,8 @@ const useMessages = (roomId: string | undefined) => {
             closeNotifications(roomId).catch((err) => console.error("Could not close the notification:", err));
         };
         const markRead = () => {
+            // Nobody sees the messages behind a whiteboard. They count as read once it is closed.
+            if (isBoardShown()) return;
             closeNotification();
             markAsRead(roomId)
                 .then((hadMentions) => {
@@ -81,6 +84,7 @@ const useMessages = (roomId: string | undefined) => {
             changeMessages(queryClient, roomId, withReactions(id, reactions));
 
         const stopWatching = watchLooking(closeNotification);
+        const stopWatchingBoard = watchBoardShown(markRead);
         socket.on("connect", markRead);
         socket.on("receive_message", onMessage);
         socket.on("message_updated", onUpdated);
@@ -90,6 +94,7 @@ const useMessages = (roomId: string | undefined) => {
         socket.on("message_reactions", onReactions);
         return () => {
             stopWatching();
+            stopWatchingBoard();
             socket.off("connect", markRead);
             socket.off("receive_message", onMessage);
             socket.off("message_updated", onUpdated);

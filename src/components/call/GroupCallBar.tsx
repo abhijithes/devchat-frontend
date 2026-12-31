@@ -1,17 +1,11 @@
 import { Phone } from "lucide-react";
 import { useCall } from "../../contexts/CallContext";
 import type { ChatsListType } from "../../types/chat";
+import { listNames } from "../../utils/listNames";
 import { getUserPublicInfo } from "../../utils/token";
 import Avatar from "../userIcon/Avatar";
 
 const MAX_PICTURES = 3;
-
-/** "Asha", "Asha and Ben" or "Asha, Ben and 2 more" */
-const listNames = (names: string[]) => {
-    if (names.length <= 1) return names[0] ?? "Someone";
-    if (names.length === 2) return `${names[0]} and ${names[1]}`;
-    return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
-};
 
 /** On top of a group's chat while a call runs in it that this person isn't in. */
 const GroupCallBar = ({ chat }: { chat: ChatsListType }) => {
