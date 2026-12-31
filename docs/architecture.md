@@ -75,6 +75,7 @@ Keys in use. Invalidate the one that a change affects:
 | `["taskDetails", id]` | One task with comments |
 | `["chatList"]` | Chats |
 | `["messages", roomId]`, `["callLogs", roomId]` | An open chat, loaded page by page |
+| `["boards", roomId]` | The whiteboards of a chat, with who is on them. `board:people` keeps that up to date |
 | `["groupCalls"]` | The calls that run now in your groups. `call:group` keeps it up to date |
 | `["messageSearch", roomId or "all", words]` | What a search found, page by page |
 | `["outbox", roomId]` | Your messages that are on their way or weren't sent. Never loaded from the server |
@@ -179,6 +180,29 @@ The tab that has the call says `call:attach` after every reconnect. Otherwise th
 
 In `src/components/call/`, `CallOverlay` shows the call on every page: `CallScreen` in front of everything, or `SmallCall` as a bar beside it. `GroupCallBar` is on top of a group's chat while a call runs there.
 
+## Whiteboards
+
+A chat can have several boards, on which everyone in it draws at once. The board itself is [Excalidraw](https://github.com/excalidraw/excalidraw) (MIT license), which is large, so it is only loaded when someone opens one. The parts are in `src/components/board/`:
+
+| Part | Does |
+| --- | --- |
+| `BoardPanel` | The board over everything else, with the bar on top. It is in the address (`?board=<id>`, or `latest`, read by `useChatPanels`), so a phone's back button closes it |
+| `BoardMenu`, `BoardPeople`, `BoardCall` | In that bar: the boards of the chat and what can be done with this one, who is there, and the call |
+| `BoardButton`, `BoardBar` | In the chat: opening the latest board, and joining others who are on one |
+| `BoardCanvas` | The only file that knows Excalidraw, with `board.css` for its colors and `BoardPictures` for its pictures |
+| `BoardSync` | Keeps the board the same on every screen. Knows nothing of Excalidraw or React |
+| `boardChanges.ts` | What changed about one element, and putting that on another copy. The server has the same rules |
+
+**Syncing:** `BoardSync` remembers what the server has. Whenever something moves on the canvas, it compares the two and sends what is newer here, one message at a time, so a slow connection sends less often and more at once. After a lost connection it does the same. Every element has a `version`, and the higher one counts on every screen. Someone who leaves a board with something unsent stays in the background until it is sent.
+
+**Undo** only takes back what this person did. That is what `CaptureUpdateAction.NEVER` is for.
+
+**Pictures** are uploaded like other files, and the board gets their link. Excalidraw shrinks them to 1440 pixels before that.
+
+**Fonts** are in `public/board/fonts`, copied from `node_modules/@excalidraw/excalidraw/dist/prod/fonts` without `Xiaolai`. That one is for Chinese, has 13 MB, and comes from Excalidraw's own address when it is needed. Copy them again after an update: their names change with it.
+
+While a board covers the chat (`boardShown.ts`), the call moves into its bar, and new messages count as unread until it is closed.
+
 ## Browser notifications
 
 `public/sw.js` shows them and opens the right page when one is pressed. When DevChat is open already, it sends the address to `useNotificationClicks`, because loading the page again would end a call.
@@ -202,6 +226,8 @@ Tests are next to the file they cover (`Login.test.tsx`) and use Vitest with Tes
 - `signIn()` puts a session in place. Some modules read the token when they load, so load those afterwards, as in `ChatWindow.test.tsx`.
 - `fakeSocket.receive("event", data)` acts as the server, and `fakeSocket.sent` holds what the app sent.
 - `stubLocation()` records where the app wanted to go, because the simulated browser can't change pages.
+
+`BoardCanvas.test.tsx` runs the real Excalidraw on a canvas that draws nothing.
 
 The simulated browser has no layout, colors or sound, and `CallContext.test.tsx` uses stand-ins for WebRTC and LiveKit. Look at those in a real browser.
 

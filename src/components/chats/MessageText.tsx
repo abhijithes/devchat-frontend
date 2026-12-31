@@ -1,5 +1,7 @@
+import { Link as PageLink } from "react-router-dom";
 import type { namesIn } from "../../utils/mentions";
 import { splitAtNames } from "../../utils/mentions";
+import { boardPath } from "../board/boardLink";
 import { findGithubLink, shortName } from "../github-cards/githubLink";
 
 interface MessageTextProps {
@@ -10,6 +12,14 @@ interface MessageTextProps {
 
 /** One to a pull request or an issue is written short, such as "shop-app#214". */
 const Link = ({ address }: { address: string }) => {
+    const board = boardPath(address);
+    if (board) {
+        return (
+            <PageLink to={board} state={{ openedHere: true }} className="text-blue-600 underline hover:text-blue-700">
+                Open the whiteboard
+            </PageLink>
+        );
+    }
     const found = findGithubLink(address);
     const github = found && address.startsWith(found.url) ? found : null;
     const url = github?.url ?? address;

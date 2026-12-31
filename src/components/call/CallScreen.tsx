@@ -1,5 +1,7 @@
-import { Mic, MicOff, Minimize2, Phone, PhoneOff, User, Users, Volume2 } from "lucide-react";
+import { Mic, MicOff, Minimize2, Phone, PhoneOff, Presentation, User, Users, Volume2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useCall } from "../../contexts/CallContext";
+import { LATEST_BOARD } from "../chat-window/useChatPanels";
 import Avatar from "../userIcon/Avatar";
 import CallButton from "./CallButton";
 import PeopleInCall from "./PeopleInCall";
@@ -16,8 +18,14 @@ const Picture = () => {
 
 /** The call in front of everything else. */
 const CallScreen = ({ onMinimize }: { onMinimize: () => void }) => {
-    const { state, group, isIncoming, isMuted, isSoundBlocked, acceptCall, rejectCall, endCall, toggleMute, playSound } = useCall();
+    const { state, roomId, group, isIncoming, isMuted, isSoundBlocked, acceptCall, rejectCall, endCall, toggleMute, playSound } = useCall();
     const { title, status, isGood } = useCallStatus();
+    const navigate = useNavigate();
+
+    const openBoard = () => {
+        onMinimize();
+        navigate(`/chat/${roomId}?board=${LATEST_BOARD}`, { state: { openedHere: true } });
+    };
 
     const isRinging = state === "ringing" && isIncoming;
     const isRunning = state === "calling" || state === "connecting" || state === "active";
@@ -80,7 +88,7 @@ const CallScreen = ({ onMinimize }: { onMinimize: () => void }) => {
                 )}
 
                 {isRunning && (
-                    <div className="flex items-center gap-10 mt-1">
+                    <div className="flex items-start gap-8 mt-1">
                         <CallButton
                             name={isMuted ? "Unmute microphone" : "Mute microphone"}
                             label={isMuted ? "Unmute" : "Mute"}
@@ -88,6 +96,9 @@ const CallScreen = ({ onMinimize }: { onMinimize: () => void }) => {
                             onClick={toggleMute}
                         >
                             {isMuted ? <MicOff size={22} /> : <Mic size={22} />}
+                        </CallButton>
+                        <CallButton name="Open the whiteboard" label="Whiteboard" tone="plain" onClick={openBoard}>
+                            <Presentation size={22} />
                         </CallButton>
                         <CallButton name={group ? "Leave call" : "End call"} label={group ? "Leave" : "End"} tone="red" onClick={endCall}>
                             <PhoneOff size={24} />

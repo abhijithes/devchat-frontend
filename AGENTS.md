@@ -21,7 +21,7 @@ The server is a separate repository, `devchat-backend`. Its `docs/api.md` descri
 | --- | --- |
 | `src/App.tsx` | Providers and all addresses |
 | `src/layouts/` | Frames around pages: `AppLayout` (needs a login), `TaskLayout`, `ChatLayout` |
-| `src/pages/`, `src/components/` | Screens and their parts. A large screen has a folder of its own in `components/`: `chat-window`, `project`, `TaskTable`, `profile`, `personal-tasks` |
+| `src/pages/`, `src/components/` | Screens and their parts. A large screen has a folder of its own in `components/`: `chat-window`, `board`, `project`, `TaskTable`, `profile`, `personal-tasks` |
 | `src/contexts/` | Shared state: live connection and notifications, chat list, calls, loader |
 | `src/services/` | One typed function for every request to the server |
 | `src/types/` | What the server sends and gets |
@@ -56,6 +56,7 @@ How the parts work together, and what to reuse: `docs/architecture.md`.
 - In the messages cache, page 0 holds the newest messages, and each page runs from old to new. Send with `useSendMessage`, not by writing into that cache.
 - People can be gone: a task may have no assignee, and someone who removed their account is "Removed user".
 - `socket.off("event")` without the handler also removes the listeners of other components.
+- `public/board/fonts` is a copy from `@excalidraw/excalidraw`. After updating that package, copy it again (`docs/architecture.md`, "Whiteboards").
 - `pnpm-lock.yaml` is the only lock file. Don't add a `package-lock.json`.
 
 ## Done means

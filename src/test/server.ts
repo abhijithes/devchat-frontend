@@ -10,5 +10,6 @@ export const server = setupServer(
     http.get(`${API}/notifications/`, () => HttpResponse.json({ notifications: [] })),
     http.get(`${API}/call/call-log/:roomId`, () => HttpResponse.json({ callLogs: [], nextCursor: null, hasMore: false })),
     http.get(`${API}/call/groups`, () => HttpResponse.json({ calls: [] })),
+    http.get(`${API}/board/room/:roomId`, () => HttpResponse.json({ boards: [] })),
     http.patch(`${API}/message/markasread`, () => HttpResponse.json({ success: true, updated: [] }))
 );

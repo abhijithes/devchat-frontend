@@ -17,8 +17,15 @@ export const fakeSocket = {
         return fakeSocket;
     },
     disconnect: () => fakeSocket,
-    emit: (event: string, data?: unknown) => {
+    /** How the server answers an event that asks for that. */
+    answers: new Map<string, (data: unknown) => unknown>(),
+    emit: (event: string, data?: unknown, answer?: (data: unknown) => void) => {
         fakeSocket.sent.push({ event, data });
+        const find = fakeSocket.answers.get(event);
+        if (answer && find) queueMicrotask(() => answer(find(data)));
+    },
+    get volatile() {
+        return fakeSocket;
     },
     on: (event: string, handler: Handler) => {
         if (!handlers.has(event)) handlers.set(event, new Set());
@@ -34,6 +41,7 @@ export const fakeSocket = {
     },
     reset: () => {
         handlers.clear();
+        fakeSocket.answers.clear();
         fakeSocket.sent = [];
         fakeSocket.connections = [];
     },

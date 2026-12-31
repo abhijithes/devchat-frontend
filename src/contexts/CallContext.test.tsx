@@ -31,6 +31,8 @@ const { SocketBaseProvider } = await import("./SocketBaseContext");
 const { CallProvider, useCall } = await import("./CallContext");
 const { default: CallOverlay } = await import("../components/call/CallOverlay");
 const { default: GroupCallBar } = await import("../components/call/GroupCallBar");
+const { default: BoardCall } = await import("../components/board/BoardCall");
+const { setBoardShown } = await import("../components/board/boardShown");
 
 const access = { provider: "livekit", url: "wss://calls.test", token: "pass" };
 const speaker = (id: string, more = {}) => ({ id, isMuted: false, isSpeaking: false, ...more });
@@ -272,6 +274,38 @@ describe("calls", () => {
         await waitFor(() => expect(sent("call:invite")).toHaveLength(1));
         fakeSocket.receive("call:refused", { callId: sent("call:invite")[0].callId, reason: "too-soon" });
         screen.getByText("Please wait a moment before you call again.");
+    });
+
+    it("moves into the bar of a whiteboard, and stays small afterwards", async () => {
+        await callBen();
+        await click("Open the whiteboard");
+        expect(screen.getByTestId("address").textContent).toBe("/chat/room-1?board=latest");
+        act(() => setBoardShown(true));
+        expect(screen.queryByRole("region", { name: "Running call" })).toBeNull();
+        act(() => setBoardShown(false));
+        screen.getByRole("region", { name: "Running call" });
+        expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("can be muted and ended on a whiteboard", async () => {
+        cleanup();
+        renderApp(
+            <UsersInChatProvider>
+                <SocketBaseProvider>
+                    <CallProvider>
+                        <CallButtons />
+                        <BoardCall chat={{ ...team, roomId: "room-1", type: "private" }} />
+                    </CallProvider>
+                </SocketBaseProvider>
+            </UsersInChatProvider>,
+        );
+        screen.getByRole("button", { name: "Start voice call" });
+        await callBen();
+        screen.getByRole("region", { name: "Call with Ben Roy" });
+        await click("Mute microphone");
+        screen.getByRole("button", { name: "Unmute microphone" });
+        await click("End call");
+        expect(sent("call:end")).toHaveLength(1);
     });
 
     it("tells the server after a lost connection that this tab still has the call", async () => {
