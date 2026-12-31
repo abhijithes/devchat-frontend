@@ -98,6 +98,7 @@ describe("the board, in the real Excalidraw", () => {
         signIn();
         Object.assign(fakeSocket, { id: "tab-1" });
         installCanvas();
+        Object.values(events).forEach((event) => event.mockClear());
     });
 
     it("shows what is on it, and what others change", async () => {
