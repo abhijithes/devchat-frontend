@@ -74,7 +74,7 @@ const canvasOf = (api: ExcalidrawImperativeAPI): Canvas => {
         });
         if (elements.length > 0) {
             api.updateScene({
-                elements: reconcileElements(here, elements as RemoteElements, api.getAppState()),
+                elements: reconcileElements(here, elements as unknown as RemoteElements, api.getAppState()),
                 // Undo is for what this person did.
                 captureUpdate: CaptureUpdateAction.NEVER,
             });
