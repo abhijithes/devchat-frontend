@@ -8,19 +8,23 @@ import {
 import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { Collaborator, ExcalidrawImperativeAPI, ExcalidrawProps, SocketId } from "@excalidraw/excalidraw/types";
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useSocket } from "../../contexts/SocketBaseContext";
 import type { BoardElement, BoardPointer, PersonOnBoard } from "../../types/board";
 import { useIsDark } from "../../utils/useIsDark";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 import "./board.css";
+import { BoardMotion } from "./boardMotion";
 import { BoardPictures } from "./BoardPictures";
+import BoardPointers, { type PointersHandle } from "./BoardPointers";
 import { BoardSync, type BoardEvents, type BoardState, type Canvas } from "./BoardSync";
+import { pointerColor } from "./pointerColor";
 
 type RemoteElements = Parameters<typeof reconcileElements>[1];
 type Pointer = Parameters<NonNullable<ExcalidrawProps["onPointerUpdate"]>>[0];
 
-const POINTER_MS = 60;
+// Every third picture of most screens
+const POINTER_MS = 45;
 
 const UI_OPTIONS: ExcalidrawProps["UIOptions"] = {
     canvasActions: {
@@ -58,10 +62,11 @@ const lookAtAll = (api: ExcalidrawImperativeAPI) => {
 };
 
 /** How syncing reads and changes what Excalidraw shows. */
-const canvasOf = (api: ExcalidrawImperativeAPI): Canvas => {
+const canvasOf = (api: ExcalidrawImperativeAPI): Canvas & { motion: BoardMotion } => {
     let isFirst = true;
+    const read = () => api.getSceneElementsIncludingDeleted() as unknown as readonly BoardElement[];
 
-    const show = (changed: BoardElement[]) => {
+    const put = (changed: BoardElement[]) => {
         const here = api.getSceneElementsIncludingDeleted();
         const byId = new Map(here.map((element) => [element.id, element]));
         const elements = changed.flatMap((element) => {
@@ -83,7 +88,13 @@ const canvasOf = (api: ExcalidrawImperativeAPI): Canvas => {
         isFirst = false;
     };
 
-    return { read: () => api.getSceneElementsIncludingDeleted() as unknown as readonly BoardElement[], show };
+    const motion = new BoardMotion({ read: (id) => read().find((element) => element.id === id), show: put });
+    const show = (changed: BoardElement[], isLive = false) => {
+        if (isLive) return motion.move(changed);
+        motion.forget(changed.map(({ id }) => id));
+        put(changed);
+    };
+    return { read, show, motion };
 };
 
 /** The board itself: Excalidraw, kept the same for everyone who has it open. Loaded when a board is opened. */
@@ -106,15 +117,19 @@ const BoardCanvas = ({ boardId, nameOf, handle, onState, onPeople, onClosed }: B
         events.current = { onState, onPeople, onClosed };
     }, [onState, onPeople, onClosed]);
 
+    const others = useMemo(() => people.filter(({ socketId }) => socketId !== socket.id), [people, socket]);
+    const pointersHandle = useRef<PointersHandle | null>(null);
+
     const showPeople = useCallback(() => {
-        const others = people.filter(({ socketId }) => socketId !== socket.id);
         const collaborators = others.map(({ socketId, id }): [SocketId, Collaborator] => {
             const { x, y, tool, button } = pointers.current.get(socketId) ?? {};
-            const pointer = x === undefined || y === undefined ? undefined : { x, y, tool: tool ?? "pointer" };
+            // BoardPointers shows where they point. Only the trail of a laser comes from Excalidraw.
+            const isLaser = tool === "laser" && x !== undefined && y !== undefined;
+            const pointer = isLaser ? { x, y, tool, renderCursor: false, laserColor: pointerColor(nameOf(id)) } : undefined;
             return [socketId as SocketId, { id, socketId: socketId as SocketId, username: nameOf(id), pointer, button }];
         });
         api?.updateScene({ collaborators: new Map(collaborators) });
-    }, [api, people, nameOf, socket]);
+    }, [api, others, nameOf]);
 
     const showPeopleNow = useRef(showPeople);
     useEffect(() => {
@@ -125,7 +140,8 @@ const BoardCanvas = ({ boardId, nameOf, handle, onState, onPeople, onClosed }: B
     // Before the next screen is drawn, because Excalidraw forgets its elements when it closes.
     useLayoutEffect(() => {
         if (!api || !isReady) return;
-        const board = new BoardSync(socket, boardId, canvasOf(api), {
+        const canvas = canvasOf(api);
+        const board = new BoardSync(socket, boardId, canvas, {
             onState: (state) => {
                 if (state === "live") pictures.current?.tryAgain();
                 events.current.onState(state);
@@ -138,8 +154,10 @@ const BoardCanvas = ({ boardId, nameOf, handle, onState, onPeople, onClosed }: B
             },
             onFiles: (files) => pictures.current?.receive(files),
             onPointer: (pointer) => {
+                const before = pointers.current.get(pointer.socketId);
                 pointers.current.set(pointer.socketId, pointer);
-                showPeopleNow.current();
+                pointersHandle.current?.move(pointer.socketId);
+                if (pointer.tool === "laser" || before?.tool === "laser") showPeopleNow.current();
             },
             onFull: () => showSnackBar("This board is full. Start a new one to go on.", "error", 5000),
             onClosed: (reason) => events.current.onClosed(reason),
@@ -149,7 +167,12 @@ const BoardCanvas = ({ boardId, nameOf, handle, onState, onPeople, onClosed }: B
             showSnackBar("The picture couldn't be sent to the others. Remove it and try again.", "error", 5000),
         );
         board.start();
+        // This person may take hold of something that is still moving.
+        const finish = () => canvas.motion.finish();
+        document.addEventListener("pointerdown", finish, true);
         return () => {
+            document.removeEventListener("pointerdown", finish, true);
+            canvas.motion.stop();
             board.leave();
             sync.current = null;
             pictures.current = null;
@@ -177,14 +200,21 @@ const BoardCanvas = ({ boardId, nameOf, handle, onState, onPeople, onClosed }: B
         },
     }), [api, people]);
 
-    const lastPointer = useRef({ at: 0, button: "up" });
-    const handlePointer = ({ pointer, button, pointersMap }: Pointer) => {
-        const now = Date.now();
+    const lastPointer = useRef<{ at: number; button: string; timer?: ReturnType<typeof setTimeout> }>({ at: 0, button: "up" });
+    const handlePointer = ({ pointer: { x, y, tool }, button, pointersMap }: Pointer) => {
         const last = lastPointer.current;
         // Two fingers move the board and point nowhere.
-        if (pointersMap.size > 1 || (now - last.at < POINTER_MS && button === last.button)) return;
-        lastPointer.current = { at: now, button };
-        sync.current?.point(pointer.x, pointer.y, pointer.tool, button);
+        if (pointersMap.size > 1) return;
+        clearTimeout(last.timer);
+        const send = () => {
+            last.at = Date.now();
+            last.button = button;
+            sync.current?.point(x, y, tool, button);
+        };
+        const wait = button === last.button ? last.at + POINTER_MS - Date.now() : 0;
+        // The last place isn't left out, so that the pointer stops where this person does.
+        if (wait > 0) last.timer = setTimeout(send, wait);
+        else send();
     };
 
     const handleChange = () => {
@@ -194,24 +224,27 @@ const BoardCanvas = ({ boardId, nameOf, handle, onState, onPeople, onClosed }: B
     };
 
     return (
-        <Excalidraw
-            excalidrawAPI={setApi}
-            onChange={handleChange}
-            onPointerUpdate={handlePointer}
-            theme={isDark ? "dark" : "light"}
-            UIOptions={UI_OPTIONS}
-            isCollaborating
-            aiEnabled={false}
-            autoFocus
-        >
-            <MainMenu>
-                <MainMenu.DefaultItems.SaveAsImage />
-                <MainMenu.DefaultItems.SearchMenu />
-                <MainMenu.DefaultItems.Help />
-                <MainMenu.Separator />
-                <MainMenu.DefaultItems.ClearCanvas />
-            </MainMenu>
-        </Excalidraw>
+        <>
+            <Excalidraw
+                excalidrawAPI={setApi}
+                onChange={handleChange}
+                onPointerUpdate={handlePointer}
+                theme={isDark ? "dark" : "light"}
+                UIOptions={UI_OPTIONS}
+                isCollaborating
+                aiEnabled={false}
+                autoFocus
+            >
+                <MainMenu>
+                    <MainMenu.DefaultItems.SaveAsImage />
+                    <MainMenu.DefaultItems.SearchMenu />
+                    <MainMenu.DefaultItems.Help />
+                    <MainMenu.Separator />
+                    <MainMenu.DefaultItems.ClearCanvas />
+                </MainMenu>
+            </Excalidraw>
+            {api && <BoardPointers api={api} people={others} pointers={pointers} nameOf={nameOf} handle={pointersHandle} />}
+        </>
     );
 };
 

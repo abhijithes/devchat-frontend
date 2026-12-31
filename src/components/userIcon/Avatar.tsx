@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
+import { colorNumber } from "../../utils/personColor";
 
+// Also in public/sw.js and board/pointerColor.ts
 const COLORS = [
     "bg-linear-to-r from-red-700  to-red-400",
     "bg-linear-to-r from-blue-700  to-blue-400",
@@ -12,9 +14,7 @@ const COLORS = [
     "bg-linear-to-r from-teal-700  to-teal-400",
 ];
 
-/** The same name always gets the same color. */
-const colorOf = (name: string) =>
-    COLORS[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % COLORS.length];
+const colorOf = (name: string) => COLORS[colorNumber(name, COLORS.length)];
 
 interface AvatarProps {
     name?: string;

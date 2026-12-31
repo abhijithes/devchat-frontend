@@ -3,18 +3,24 @@ import type { BoardChange, BoardElement, BoardFile, BoardPointer, PersonOnBoard 
 import { applyChange, asKnown, isNewer, isTiny, makeChange } from "./boardChanges";
 
 // How long to wait before the next changes are sent. Alone, nobody waits for them, so they only have to be saved.
-const TOGETHER_MS = 100;
+const TOGETHER_MS = 50;
 const ALONE_MS = 1500;
 const ANSWER_MS = 15_000;
 // The server closes a connection that sends more than 1 MB at once.
 const MAX_MESSAGE = 200_000;
+// How many messages can be on their way at once. That is enough for 600 ms to the server and back. A slower
+// connection sends less often, and more at once.
+const MAX_ON_WAY = 12;
 
 /** What someone draws on. Excalidraw in the app, and a plain list in tests. */
 export interface Canvas {
     /** Everything on it, also what was deleted. */
     read: () => readonly BoardElement[];
-    /** Puts what others changed on it. Something newer that is there already stays. */
-    show: (changed: BoardElement[]) => void;
+    /**
+     * Puts what others changed on it. Something newer that is there already stays. `isLive` is for what someone
+     * does right now, and can be shown as a movement.
+     */
+    show: (changed: BoardElement[], isLive?: boolean) => void;
 }
 
 export type BoardState = "opening" | "live" | "offline";
@@ -50,6 +56,14 @@ const unpack = async (scene: ArrayBuffer): Promise<BoardElement[]> => {
     return bytes ? new Response(bytes.pipeThrough(new DecompressionStream("gzip"))).json() : [];
 };
 
+/** What was sent last of an element, and isn't answered yet. */
+interface OnWay {
+    element: BoardElement;
+    /** The numbers of the first and last message in a row, each made from the one before. */
+    first: number;
+    last: number;
+}
+
 const versionOf = ({ version, versionNonce }: BoardElement) => `${version}.${versionNonce}`;
 
 /** Boards that were closed while something was still on its way. */
@@ -66,22 +80,25 @@ export class BoardSync {
     private readonly events: BoardEvents;
 
     private state: BoardState = "opening";
-    /** The elements as the server has them. */
+    /** The elements as the server had them when it sent the last message that arrived here. */
     private known = new Map<string, BoardElement>();
+    /** What the server will have once it gets everything that was sent. */
+    private onWay = new Map<string, OnWay>();
+    /** The messages without an answer, with their length. */
+    private unanswered = new Map<number, number>();
+    private messages = 0;
     /** What the server doesn't take, with the version, so that it isn't sent again and again. */
     private refused = new Map<string, string>();
     /** Changes that arrive before the board itself is there. */
     private early: BoardChange[] | null = null;
     /** Counts the times the board was joined, so that an answer from before that is left out. */
     private round = 0;
-    private isWaiting = false;
     /** Pictures that are being uploaded */
     private uploads = 0;
     private isEnding = false;
     private isOver = false;
     private people: PersonOnBoard[] = [];
     private timer: ReturnType<typeof setTimeout> | undefined;
-    private answerTimer: ReturnType<typeof setTimeout> | undefined;
     private lastSent = 0;
 
     constructor(socket: Socket, boardId: string, canvas: Canvas, events: BoardEvents) {
@@ -147,7 +164,7 @@ export class BoardSync {
     }
 
     /** Whether something here hasn't reached the server. */
-    hasUnsent = () => !this.isOver && (this.isWaiting || this.uploads > 0 || this.collect().changes.length > 0);
+    hasUnsent = () => !this.isOver && (this.unanswered.size > 0 || this.uploads > 0 || this.collect().changes.length > 0);
 
     /** Leaves the board. What isn't sent yet still goes out first, also after a lost connection. */
     leave() {
@@ -166,7 +183,6 @@ export class BoardSync {
         if (this.isOver) return;
         this.isOver = true;
         clearTimeout(this.timer);
-        clearTimeout(this.answerTimer);
         if (closing.get(this.boardId) === this) closing.delete(this.boardId);
         this.socket.off("connect", this.join);
         this.socket.off("disconnect", this.onDisconnect);
@@ -189,20 +205,23 @@ export class BoardSync {
     private ask<Answer>(event: string, data: object, onAnswer: (answer: Answer) => void) {
         const { round } = this;
         const isStale = () => this.isOver || round !== this.round;
-        this.answerTimer = setTimeout(() => {
+        const timer = setTimeout(() => {
             if (!isStale() && this.socket.connected) this.join();
         }, ANSWER_MS);
         this.socket.emit(event, data, (answer: Answer) => {
-            if (isStale()) return;
-            clearTimeout(this.answerTimer);
-            onAnswer(answer);
+            clearTimeout(timer);
+            if (!isStale()) onAnswer(answer);
         });
     }
 
-    private join = () => {
-        clearTimeout(this.answerTimer);
+    private forgetOnWay() {
         this.round += 1;
-        this.isWaiting = false;
+        this.onWay.clear();
+        this.unanswered.clear();
+    }
+
+    private join = () => {
+        this.forgetOnWay();
         this.early = [];
         this.people = [];
         if (this.state === "live") this.setState("opening");
@@ -225,15 +244,13 @@ export class BoardSync {
                 this.events.onFiles(answer.files);
             }
             this.canvas.show(elements);
-            this.take(early);
+            this.take(early, false);
             this.send();
         });
     };
 
     private onDisconnect = () => {
-        clearTimeout(this.answerTimer);
-        this.round += 1;
-        this.isWaiting = false;
+        this.forgetOnWay();
         this.people = [];
         this.setState("offline");
         if (this.isEnding && !this.hasUnsent()) this.end();
@@ -248,7 +265,7 @@ export class BoardSync {
     };
 
     /** What someone else changed */
-    private take(changes: BoardChange[]) {
+    private take(changes: BoardChange[], isLive = true) {
         const changed: BoardElement[] = [];
         for (const change of changes) {
             const known = this.known.get(change.id);
@@ -260,9 +277,11 @@ export class BoardSync {
             // Something was missed on the way here, so the whole board is loaded again.
             if (!element) return this.join();
             this.known.set(change.id, element);
+            // The server had this first, so it won't take what is on its way from here.
+            this.onWay.delete(change.id);
             changed.push(element);
         }
-        if (changed.length > 0) this.canvas.show(changed);
+        if (changed.length > 0) this.canvas.show(changed, isLive);
     }
 
     private onPeople = (data: { boardId: string; people: PersonOnBoard[] }) => {
@@ -296,13 +315,19 @@ export class BoardSync {
         if (!wasEnding) this.events.onClosed(reason);
     }
 
+    /** This message wasn't taken, and so the ones that were made from it won't be either. */
+    private startAgain(id: string, number: number) {
+        const onWay = this.onWay.get(id);
+        if (onWay && onWay.first <= number) this.onWay.delete(id);
+    }
+
     /** What is newer on the canvas than on the server, up to the size of one message. */
     private collect() {
         const changes: BoardChange[] = [];
         const sent = new Map<string, BoardElement>();
         let size = 0;
         for (const element of this.canvas.read()) {
-            const known = this.known.get(element.id);
+            const known = this.onWay.get(element.id)?.element ?? this.known.get(element.id);
             if (!isNewer(element, known) || this.refused.get(element.id) === versionOf(element)) continue;
             // Nobody else has seen it.
             if (!known && (element.isDeleted || isTiny(element))) continue;
@@ -314,7 +339,7 @@ export class BoardSync {
             // Excalidraw goes on changing the same object.
             sent.set(element.id, asKnown(element));
         }
-        return { changes, sent };
+        return { changes, sent, size };
     }
 
     /** Opening a file in Excalidraw takes everything else off the canvas. What the others drew comes back. */
@@ -329,32 +354,44 @@ export class BoardSync {
         if (missing.length > 0) this.canvas.show(missing);
     }
 
-    // One message at a time. A slow connection then sends less often, and more at once.
+    // Doesn't wait for the answer to the message before, because that takes as long as the way there and back.
+    // The server takes messages in the order in which they were sent.
     private send = () => {
         clearTimeout(this.timer);
         this.timer = undefined;
-        if (this.state !== "live" || this.isWaiting || this.isOver) return;
+        if (this.state !== "live" || this.isOver) return;
+        // The next answer comes back here.
+        const length = [...this.unanswered.values()].reduce((sum, size) => sum + size, 0);
+        if (this.unanswered.size >= MAX_ON_WAY || length > MAX_MESSAGE) return;
         if (!this.isEnding) this.restoreMissing();
 
-        const { changes, sent } = this.collect();
+        const { changes, sent, size } = this.collect();
         if (changes.length === 0) {
-            if (this.isEnding && this.uploads === 0) this.end();
+            if (this.isEnding && this.uploads === 0 && this.unanswered.size === 0) this.end();
             return;
         }
-        this.isWaiting = true;
+        const number = (this.messages += 1);
+        this.unanswered.set(number, size);
+        for (const [id, element] of sent) this.onWay.set(id, { element, first: this.onWay.get(id)?.first ?? number, last: number });
         this.lastSent = Date.now();
         this.ask<ChangeAnswer>("board:change", { boardId: this.boardId, changes }, (answer) => {
-            this.isWaiting = false;
+            this.unanswered.delete(number);
             // The server started again, for example.
             if (answer.error) return this.join();
 
             const isRefused = new Set(answer.refused);
             for (const [id, element] of sent) {
-                if (isRefused.has(id)) this.refused.set(id, versionOf(element));
-                else this.known.set(id, element);
+                if (isRefused.has(id)) {
+                    this.refused.set(id, versionOf(element));
+                    this.startAgain(id, number);
+                } else {
+                    this.known.set(id, element);
+                    if (this.onWay.get(id)?.last === number) this.onWay.delete(id);
+                }
             }
             const newer: BoardElement[] = [];
             for (const element of answer.conflicts) {
+                this.startAgain(element.id, number);
                 if (element.version === undefined) this.known.delete(element.id);
                 else {
                     this.known.set(element.id, asKnown(element));

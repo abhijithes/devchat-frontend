@@ -23,6 +23,8 @@ class FakeServer {
     tabs = new Map<string, FakeTab>();
     /** Everything that people sent, as text */
     sent: string[] = [];
+    /** How long each way takes */
+    delay = 2;
     changes: BoardChange[] = [];
 
     tab(id: string) {
@@ -86,7 +88,7 @@ class FakeTab {
     }
     receive(event: string, data: unknown) {
         const copy: unknown = structuredClone(data);
-        setTimeout(() => this.connected && this.tell(event, copy), 2);
+        setTimeout(() => this.connected && this.tell(event, copy), this.server.delay);
     }
     emit(event: string, data: { changes: BoardChange[] }, answer?: (data: unknown) => void) {
         if (!this.connected) return;
@@ -94,8 +96,8 @@ class FakeTab {
         this.server.sent.push(text);
         setTimeout(async () => {
             const result = await this.server.answer(this, event, JSON.parse(text));
-            setTimeout(() => this.connected && answer?.(result), 2);
-        }, 2);
+            setTimeout(() => this.connected && answer?.(result), this.server.delay);
+        }, this.server.delay);
     }
     loseConnection() {
         this.connected = false;
@@ -191,6 +193,37 @@ describe("a board on several screens", () => {
         expect(server.changes.at(-1)).toEqual({
             id: "l", base: [1, 5], set: { width: 20, version: 2, versionNonce: 7 }, add: { points: [2, [[3, 4]]] },
         });
+    });
+
+    it("doesn't wait for the answer to one message before it sends the next", async () => {
+        server.delay = 150;
+        asha.draw(box("a", { x: 0 }));
+        const steps = new Set<unknown>();
+        for (let step = 1; step <= 40; step += 1) {
+            asha.change("a", { x: step });
+            await wait(15);
+            steps.add(ben.elements.get("a")?.x);
+        }
+        // More than 600 ms: with one at a time, two or three would have arrived.
+        expect(steps.size).toBeGreaterThan(5);
+        await vi.waitFor(() => expect(ben.elements.get("a")?.x).toBe(40));
+        expect(server.changes.filter(({ base }) => !base)).toHaveLength(1);
+        await vi.waitFor(() => expect(asha.sync.hasUnsent()).toBe(false));
+    });
+
+    it("gives way at once when someone else was faster, with several messages on their way", async () => {
+        asha.draw(box("a", { x: 0 }));
+        await vi.waitFor(() => expect(ben.elements.has("a")).toBe(true));
+        server.delay = 100;
+        for (let step = 1; step <= 12; step += 1) {
+            (step % 2 ? asha : ben).change("a", { x: step });
+            await wait(30);
+        }
+        await vi.waitFor(() => {
+            expect(asha.sync.hasUnsent() || ben.sync.hasUnsent()).toBe(false);
+            expect(seen(asha.elements)).toEqual(seen(server.elements));
+            expect(seen(ben.elements)).toEqual(seen(server.elements));
+        }, 3000);
     });
 
     it("ends up the same everywhere when both change the same things at once, with lost connections in between", async () => {
