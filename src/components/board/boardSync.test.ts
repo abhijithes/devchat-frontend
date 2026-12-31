@@ -174,6 +174,14 @@ describe("a board on several screens", () => {
         await vi.waitFor(() => expect(ben.elements.get("a")).toMatchObject({ isDeleted: false, x: 40, type: "rectangle" }));
     });
 
+    it("knows who came while it was still loading", async () => {
+        const cara = makePerson(server, "cara");
+        // The answer of the server was written before Dev came, and arrives after that.
+        const dev = makePerson(server, "dev");
+        await vi.waitFor(() => expect(dev.events.onPeople).toHaveBeenCalled());
+        await vi.waitFor(() => expect(cara.events.onPeople.mock.lastCall?.[0]).toHaveLength(4));
+    });
+
     it("sends only what changed, and of a line only the new points", async () => {
         const points = [[0, 0], [1.23456, 2]];
         asha.draw(box("l", { type: "freedraw", points, pressures: [] }));

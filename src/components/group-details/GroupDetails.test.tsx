@@ -287,7 +287,7 @@ describe("the details of a group", () => {
 
     it("don't open for a private chat", async () => {
         render("/chat/room-d?details=members");
-        await screen.findByRole("heading", { name: "Dan" });
+        await screen.findByRole("heading", { name: "Dan Fox" });
         expect(screen.queryByRole("region", { name: "Group details" })).toBeNull();
     });
 });

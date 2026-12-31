@@ -204,6 +204,7 @@ export class BoardSync {
         this.round += 1;
         this.isWaiting = false;
         this.early = [];
+        this.people = [];
         if (this.state === "live") this.setState("opening");
         const { round } = this;
 
@@ -214,12 +215,13 @@ export class BoardSync {
             if (this.isOver || round !== this.round) return;
 
             this.known = new Map(elements.map((element) => [element.id, asKnown(element)]));
-            this.people = answer.people;
+            // Someone who came or left while the board was loading is newer than the answer.
+            if (this.people.length === 0) this.people = answer.people;
             const early = this.early ?? [];
             this.early = null;
             this.setState("live");
             if (!this.isEnding) {
-                this.events.onPeople(answer.people);
+                this.events.onPeople(this.people);
                 this.events.onFiles(answer.files);
             }
             this.canvas.show(elements);
@@ -264,8 +266,10 @@ export class BoardSync {
     }
 
     private onPeople = (data: { boardId: string; people: PersonOnBoard[] }) => {
-        if (!this.isMine(data) || this.state !== "live") return;
+        // The chat hears this too, so it also arrives before the board was asked for.
+        if (!this.isMine(data) || (this.state !== "live" && !this.early)) return;
         this.people = data.people;
+        if (this.early) return;
         if (!this.isEnding) this.events.onPeople(data.people);
         // Someone came, so what waits doesn't have to wait as long any more.
         if (!this.timer) return;

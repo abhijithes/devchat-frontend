@@ -94,7 +94,7 @@ describe("the chat pages", () => {
         await choose("New group chat", ["ben@example.com", "cara@example.com"], "Team");
         await screen.findByRole("heading", { name: "Team" });
         await choose("New chat", ["ben@example.com"]);
-        await screen.findByRole("heading", { name: "Ben" });
+        await screen.findByRole("heading", { name: "Ben Roy" });
         expect(created).toEqual([{ recieverIds: ["u-ben", "u-cara"], name: "Team" }, { recieverIds: ["u-ben"] }]);
     });
 

@@ -33,7 +33,24 @@ const drawNothing = () =>
         },
     });
 
+const installCanvas = () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(drawNothing as never);
+    vi.stubGlobal("Path2D", class {});
+    vi.stubGlobal("FontFace", class {
+        status = "loaded";
+        unicodeRange = "U+0-FF";
+        load = async () => this;
+    });
+    Object.defineProperty(document, "fonts", {
+        configurable: true,
+        value: Object.assign(new EventTarget(), { add: () => {}, has: () => true, check: () => true, load: async () => [] }),
+    });
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {} }));
+};
+
 signIn();
+// Excalidraw asks the canvas what it can do as soon as it is loaded.
+installCanvas();
 const { UsersInChatProvider } = await import("../../contexts/chatListContext");
 const { SocketBaseProvider } = await import("../../contexts/SocketBaseContext");
 const { default: BoardCanvas } = await import("./BoardCanvas");
@@ -80,18 +97,7 @@ describe("the board, in the real Excalidraw", () => {
     beforeEach(() => {
         signIn();
         Object.assign(fakeSocket, { id: "tab-1" });
-        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(drawNothing as never);
-        vi.stubGlobal("Path2D", class {});
-        vi.stubGlobal("FontFace", class {
-            status = "loaded";
-            unicodeRange = "U+0-FF";
-            load = async () => this;
-        });
-        Object.defineProperty(document, "fonts", {
-            configurable: true,
-            value: Object.assign(new EventTarget(), { add: () => {}, has: () => true, check: () => true, load: async () => [] }),
-        });
-        vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {} }));
+        installCanvas();
     });
 
     it("shows what is on it, and what others change", async () => {
