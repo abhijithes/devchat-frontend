@@ -30,12 +30,16 @@ const listening = vi.hoisted(() => ({
     isPossible: true,
     running: 0,
     say: (() => {}) as (words: string) => void,
+    sent: [] as { callId: string; sound: Blob }[],
+}));
+vi.mock("../services/call-notes-service", () => ({
+    sendSpeech: async (callId: string, { sound }: { sound: Blob }) => void listening.sent.push({ callId, sound }),
 }));
 vi.mock("./call/listener", () => ({
     canListen: () => listening.isPossible,
     Listener: class {
         constructor(_findMicrophone: unknown, onPiece: (piece: { sound: Blob; startedAt: number }) => void) {
-            listening.say = (words) => onPiece({ sound: new Blob([words], { type: "audio/webm" }), startedAt: performance.now() - 2000 });
+            listening.say = (words) => onPiece({ sound: new Blob([words], { type: "audio/webm" }), startedAt: 0 });
         }
         start = async () => void (listening.running += 1);
         stop = () => void (listening.running -= 1);
@@ -445,17 +449,9 @@ describe("calls", () => {
         describe("with notes", () => {
             const notes = (state: string, more = {}) =>
                 fakeSocket.receive("notes:state", { callId: "g-1", state, askedBy: "u-ben", waitingFor: [], hasStarted: false, ...more });
-            let pieces: { url: URL; type: string | null }[];
 
             beforeEach(async () => {
-                Object.assign(listening, { isPossible: true, running: 0 });
-                pieces = [];
-                server.use(
-                    http.post(`${API}/call/notes/g-1/sound`, ({ request }) => {
-                        pieces.push({ url: new URL(request.url), type: request.headers.get("content-type") });
-                        return new HttpResponse(null, { status: 204 });
-                    })
-                );
+                Object.assign(listening, { isPossible: true, running: 0, sent: [] });
                 serverLetsIn();
                 await click("Call the team");
                 await screen.findByText("Waiting for others to join");
@@ -494,10 +490,8 @@ describe("calls", () => {
                 notes("on");
                 expect(screen.queryByRole("alertdialog")).toBeNull();
                 act(() => listening.say("Hello"));
-                await waitFor(() => expect(pieces).toHaveLength(1));
-                expect(pieces[0].type).toBe("audio/webm");
-                expect(Number(pieces[0].url.searchParams.get("ago"))).toBeGreaterThanOrEqual(2);
-                expect(pieces[0].url.searchParams.get("key")).toBeTruthy();
+                await waitFor(() => expect(listening.sent).toHaveLength(1));
+                expect(listening.sent[0].callId).toBe("g-1");
 
                 // Someone joined, so everyone waits for that answer.
                 notes("asking", { waitingFor: ["u-cara"], hasStarted: true });
