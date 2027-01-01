@@ -20,10 +20,10 @@ describe("sending what someone said in a call", () => {
         await sending;
 
         expect(post.mock.calls.map(([address]) => address)).toEqual(Array(3).fill(`${API}/call/notes/g-1/sound`));
-        const options = post.mock.calls.map(([, , config]) => config);
-        expect(options.map((config) => Math.round(config?.params.ago))).toEqual([2, 3, 7]);
-        expect(new Set(options.map((config) => config?.params.key)).size).toBe(1);
-        expect(options[0]?.headers).toEqual({ "Content-Type": "audio/webm;codecs=opus" });
+        const params = post.mock.calls.map(([, , config]) => config?.params as { key: string; ago: number });
+        expect(params.map(({ ago }) => Math.round(ago))).toEqual([2, 3, 7]);
+        expect(new Set(params.map(({ key }) => key)).size).toBe(1);
+        expect(post.mock.calls[0][2]?.headers).toEqual({ "Content-Type": "audio/webm;codecs=opus" });
     });
 
     it("gives up at once when the server doesn't want it", async () => {
