@@ -117,6 +117,7 @@ export const joinLiveKit = async (
         setMuted: (isMuted) => {
             (isMuted ? track.mute() : track.unmute()).catch((err) => console.error("Could not change the microphone:", err));
         },
+        microphone: () => track.mediaStreamTrack,
         play: () => {
             room.startAudio().catch(() => {});
         },

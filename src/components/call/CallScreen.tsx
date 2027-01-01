@@ -1,6 +1,8 @@
 import { Mic, MicOff, Minimize2, Phone, PhoneOff, Presentation, User, Users, Volume2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useCall } from "../../contexts/CallContext";
+import NotesButton from "../call-notes/NotesButton";
+import NotesSign from "../call-notes/NotesSign";
 import { LATEST_BOARD } from "../chat-window/useChatPanels";
 import Avatar from "../userIcon/Avatar";
 import CallButton from "./CallButton";
@@ -62,6 +64,7 @@ const CallScreen = ({ onMinimize }: { onMinimize: () => void }) => {
                     <p role="status" className={`text-sm mt-1 ${isGood ? "text-green-600" : "text-zinc-500"}`}>
                         {status}
                     </p>
+                    <NotesSign />
                 </div>
 
                 {showPeople && <PeopleInCall />}
@@ -88,7 +91,7 @@ const CallScreen = ({ onMinimize }: { onMinimize: () => void }) => {
                 )}
 
                 {isRunning && (
-                    <div className="flex items-start gap-8 mt-1">
+                    <div className="flex items-start justify-center gap-4 sm:gap-6 mt-1">
                         <CallButton
                             name={isMuted ? "Unmute microphone" : "Mute microphone"}
                             label={isMuted ? "Unmute" : "Mute"}
@@ -100,6 +103,7 @@ const CallScreen = ({ onMinimize }: { onMinimize: () => void }) => {
                         <CallButton name="Open the whiteboard" label="Whiteboard" tone="plain" onClick={openBoard}>
                             <Presentation size={22} />
                         </CallButton>
+                        <NotesButton />
                         <CallButton name={group ? "Leave call" : "End call"} label={group ? "Leave" : "End"} tone="red" onClick={endCall}>
                             <PhoneOff size={24} />
                         </CallButton>

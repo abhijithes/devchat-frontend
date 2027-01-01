@@ -1,24 +1,22 @@
 import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, FileText, X } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import type { Message } from "../../constant/messages";
 import type { BaseUserInfo } from "../../constant/types";
 import { createTask, getNewTaskForm } from "../../services/task-service";
 import type { TaskInput } from "../../types/task";
-import { dayFromNow, formatSentAt } from "../../utils/date";
+import { dayFromNow } from "../../utils/date";
 import { errorMessage } from "../../utils/error-message";
-import { getUserPublicInfo } from "../../utils/token";
-import { changeMessages, withTask } from "../chat-window/messageCache";
 import Overlay from "../group-details/Overlay";
 import { useSnackBar } from "../snack-bar/snack-bar-context";
 import AssigneePicker from "./AssigneePicker";
-import { fileName, isPicture, kindOf, nameFrom, toDocument } from "./messageToTask";
+import { fileName, isPicture, toDocument, type TaskStart } from "./messageToTask";
 import { Option, Picker } from "./Picker";
 import { useManagedProjects } from "./useManagedProjects";
 
 interface CreateTaskDialogProps {
-    message: Message;
+    start: TaskStart;
     chatMembers: BaseUserInfo[];
+    onCreated: (taskId: string) => void;
     onClose: () => void;
 }
 
@@ -47,8 +45,8 @@ const Choice = ({ isChosen, onChoose, children }: { isChosen: boolean; onChoose:
     </button>
 );
 
-/** Makes a chat message into a task of a project. The message fills in what it can. */
-const CreateTaskDialog = ({ message, chatMembers, onClose }: CreateTaskDialogProps) => {
+/** Makes a chat message, or something that was said in a call, into a task of a project. */
+const CreateTaskDialog = ({ start, chatMembers, onCreated, onClose }: CreateTaskDialogProps) => {
     const id = useId();
     const queryClient = useQueryClient();
     const { showSnackBar } = useSnackBar();
@@ -56,12 +54,13 @@ const CreateTaskDialog = ({ message, chatMembers, onClose }: CreateTaskDialogPro
 
     const [openList, setOpenList] = useState<"project" | "assignee" | null>(projects.length > 1 ? "project" : null);
     const [chosenProjectId, setChosenProjectId] = useState("");
-    const [assigneeId, setAssigneeId] = useState("");
-    const [name, setName] = useState(() => nameFrom(message));
-    const [description, setDescription] = useState(message.text ?? "");
-    const [files, setFiles] = useState(message.files ?? []);
-    const [dueDate, setDueDate] = useState(() => dayFromNow(0));
-    const [isPickingDate, setIsPickingDate] = useState(false);
+    // Someone who isn't in the project isn't chosen, because the form has no such person.
+    const [assigneeId, setAssigneeId] = useState(start.assigneeId ?? "");
+    const [name, setName] = useState(start.name);
+    const [description, setDescription] = useState(start.description);
+    const [files, setFiles] = useState(start.files);
+    const [dueDate, setDueDate] = useState(() => start.dueDate ?? dayFromNow(0));
+    const [isPickingDate, setIsPickingDate] = useState(() => !DAYS.some(({ day }) => dayFromNow(day) === dueDate));
     const [priority, setPriority] = useState("required");
     // Until something is typed, the project's next ID is used.
     const [typedId, setTypedId] = useState<string | null>(null);
@@ -85,7 +84,7 @@ const CreateTaskDialog = ({ message, chatMembers, onClose }: CreateTaskDialogPro
     const { mutate: save, isPending } = useMutation({
         mutationFn: ({ projectId, task }: { projectId: string; projectName: string; task: TaskInput }) => createTask(projectId, task),
         onSuccess: (newId, { projectId, projectName, task }) => {
-            changeMessages(queryClient, message.roomId, withTask(message._id, { id: newId }));
+            onCreated(newId);
             queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
             queryClient.invalidateQueries({ queryKey: ["previewTasks", projectId] });
             showSnackBar(`${task.taskId} was created in ${projectName}`, "success", 3000);
@@ -101,7 +100,7 @@ const CreateTaskDialog = ({ message, chatMembers, onClose }: CreateTaskDialogPro
             projectId: project._id,
             projectName: project.name,
             task: {
-                messageId: message._id,
+                ...start.origin,
                 name: name.trim(),
                 description: description.trim(),
                 documents: files.map(toDocument),
@@ -114,8 +113,6 @@ const CreateTaskDialog = ({ message, chatMembers, onClose }: CreateTaskDialogPro
         });
     };
 
-    const isMine = message.senderId?._id === getUserPublicInfo()?.id;
-    const writer = isMine ? "your" : message.senderId ? `${message.senderId.firstName}'s` : "a";
     const toggle = (list: "project" | "assignee") => setOpenList(openList === list ? null : list);
 
     return (
@@ -132,9 +129,7 @@ const CreateTaskDialog = ({ message, chatMembers, onClose }: CreateTaskDialogPro
                         <h2 id={`${id}-title`} className="text-xl font-semibold">
                             Create task
                         </h2>
-                        <p className="truncate text-sm text-zinc-500">
-                            From {writer} {kindOf(message)}, {formatSentAt(message.createdAt)}
-                        </p>
+                        <p className="truncate text-sm text-zinc-500">{start.from}</p>
                     </div>
                     <button
                         type="button"
@@ -195,7 +190,7 @@ const CreateTaskDialog = ({ message, chatMembers, onClose }: CreateTaskDialogPro
                             value={description}
                             onChange={(event) => setDescription(event.target.value)}
                             maxLength={50_000}
-                            rows={message.text ? 4 : 2}
+                            rows={start.description ? 4 : 2}
                             placeholder="Anything to add?"
                             className={`${FIELD} block resize-none`}
                         />

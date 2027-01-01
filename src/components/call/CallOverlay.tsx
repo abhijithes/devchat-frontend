@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useCall } from "../../contexts/CallContext";
 import { useIsBoardShown } from "../board/boardShown";
+import NotesQuestion from "../call-notes/NotesQuestion";
 import CallScreen from "./CallScreen";
 import SmallCall from "./SmallCall";
 import { useCallTones } from "./useCallTones";
@@ -24,11 +25,18 @@ const CallOverlay = () => {
         if (isBoardShown && !isOver) setIsSmall(true);
     }, [isBoardShown, isOver]);
 
-    if (state === "idle" || (isBoardShown && !isOver)) return null;
+    if (state === "idle") return null;
+    // The question comes wherever the person is, because the others wait for the answer.
+    if (isBoardShown && !isOver) return <NotesQuestion />;
 
-    return createPortal(
-        isSmall && !isOver ? <SmallCall onOpen={() => setIsSmall(false)} /> : <CallScreen onMinimize={() => setIsSmall(true)} />,
-        document.body,
+    return (
+        <>
+            {createPortal(
+                isSmall && !isOver ? <SmallCall onOpen={() => setIsSmall(false)} /> : <CallScreen onMinimize={() => setIsSmall(true)} />,
+                document.body,
+            )}
+            <NotesQuestion />
+        </>
     );
 };
 

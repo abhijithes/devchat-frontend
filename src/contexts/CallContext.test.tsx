@@ -25,6 +25,23 @@ vi.mock("./call/liveKitSound", () => ({
     },
 }));
 
+// Stands in for the recording of this person's microphone.
+const listening = vi.hoisted(() => ({
+    isPossible: true,
+    running: 0,
+    say: (() => {}) as (words: string) => void,
+}));
+vi.mock("./call/listener", () => ({
+    canListen: () => listening.isPossible,
+    Listener: class {
+        constructor(_findMicrophone: unknown, onPiece: (piece: { sound: Blob; startedAt: number }) => void) {
+            listening.say = (words) => onPiece({ sound: new Blob([words], { type: "audio/webm" }), startedAt: performance.now() - 2000 });
+        }
+        start = async () => void (listening.running += 1);
+        stop = () => void (listening.running -= 1);
+    },
+}));
+
 signIn();
 const { UsersInChatProvider } = await import("./chatListContext");
 const { SocketBaseProvider } = await import("./SocketBaseContext");
@@ -423,6 +440,110 @@ describe("calls", () => {
             state(null);
             await pass(4_000);
             expect(screen.queryByRole("button", { name: "Join" })).toBeNull();
+        });
+
+        describe("with notes", () => {
+            const notes = (state: string, more = {}) =>
+                fakeSocket.receive("notes:state", { callId: "g-1", state, askedBy: "u-ben", waitingFor: [], hasStarted: false, ...more });
+            let pieces: { url: URL; type: string | null }[];
+
+            beforeEach(async () => {
+                Object.assign(listening, { isPossible: true, running: 0 });
+                pieces = [];
+                server.use(
+                    http.post(`${API}/call/notes/g-1/sound`, ({ request }) => {
+                        pieces.push({ url: new URL(request.url), type: request.headers.get("content-type") });
+                        return new HttpResponse(null, { status: 204 });
+                    })
+                );
+                serverLetsIn();
+                await click("Call the team");
+                await screen.findByText("Waiting for others to join");
+                inCall(speaker("u-ben"));
+            });
+
+            it("asks everyone, after saying what that means", async () => {
+                await click("Take notes");
+                screen.getByText(/Sarvam, a speech service/);
+                expect(sent("notes:ask")).toHaveLength(0);
+                await click("Ask everyone");
+                expect(sent("notes:ask")).toEqual([{ callId: "g-1" }]);
+
+                notes("asking", { askedBy: me.id, waitingFor: ["u-ben"] });
+                screen.getByText("Waiting for Ben to agree");
+                expect(listening.running).toBe(0);
+                notes("on", { askedBy: me.id });
+                screen.getByText("Notes are being taken");
+                expect(listening.running).toBe(1);
+            });
+
+            it("says when they aren't set up", async () => {
+                fakeSocket.answers.set("notes:ask", () => ({ error: "not-set-up" }));
+                await click("Take notes");
+                await click("Ask everyone");
+                await screen.findByText("Call notes aren't set up yet.");
+            });
+
+            it("listens only after this person agreed, and sends what they say", async () => {
+                notes("asking", { waitingFor: [me.id] });
+                screen.getByText("Ben wants to take notes. Everyone in the call has to agree.");
+                await click("Agree");
+                expect(sent("notes:answer")).toEqual([{ callId: "g-1", agrees: true }]);
+                expect(listening.running).toBe(0);
+
+                notes("on");
+                expect(screen.queryByRole("alertdialog")).toBeNull();
+                act(() => listening.say("Hello"));
+                await waitFor(() => expect(pieces).toHaveLength(1));
+                expect(pieces[0].type).toBe("audio/webm");
+                expect(Number(pieces[0].url.searchParams.get("ago"))).toBeGreaterThanOrEqual(2);
+                expect(pieces[0].url.searchParams.get("key")).toBeTruthy();
+
+                // Someone joined, so everyone waits for that answer.
+                notes("asking", { waitingFor: ["u-cara"], hasStarted: true });
+                screen.getByText("Notes wait for Cara to agree");
+                expect(listening.running).toBe(0);
+            });
+
+            it("can be refused, and stopped by anyone", async () => {
+                notes("asking", { waitingFor: [me.id] });
+                await click("No, thanks");
+                expect(sent("notes:answer")).toEqual([{ callId: "g-1", agrees: false }]);
+                notes("off", { reason: "declined" });
+                screen.getByText("Notes stay off, because not everyone agreed.");
+
+                notes("on");
+                await click("Stop taking notes");
+                expect(sent("notes:stop")).toEqual([{ callId: "g-1" }]);
+                notes("off", { reason: "stopped", by: "u-ben" });
+                screen.getByText("Ben stopped the notes.");
+                expect(listening.running).toBe(0);
+            });
+
+            it("end with the call", async () => {
+                notes("on");
+                await click("Leave call");
+                expect(listening.running).toBe(0);
+            });
+
+            it("aren't offered by a browser that can't listen, which still can say no", async () => {
+                listening.isPossible = false;
+                notes("asking", { waitingFor: [me.id] });
+                expect(screen.queryByRole("button", { name: "Agree" })).toBeNull();
+                await click("OK");
+                expect(sent("notes:answer")).toEqual([{ callId: "g-1", agrees: false }]);
+                notes("off");
+                expect(screen.queryByRole("button", { name: "Take notes" })).toBeNull();
+            });
+
+            it("ask on top of a whiteboard too, and ignore other calls", async () => {
+                act(() => setBoardShown(true));
+                notes("asking", { callId: "g-2", waitingFor: [me.id] });
+                expect(screen.queryByRole("alertdialog")).toBeNull();
+                notes("asking", { waitingFor: [me.id] });
+                screen.getByRole("alertdialog");
+                act(() => setBoardShown(false));
+            });
         });
 
         it("says plainly when group calls aren't set up", async () => {

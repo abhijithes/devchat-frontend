@@ -26,6 +26,8 @@ export interface TaskInput {
     documents?: StoredDocument[];
     /** The chat message it is made from. */
     messageId?: string;
+    /** The task that the notes of a call suggest, which it is made from. */
+    suggestion?: { notesId: string; id: string };
 }
 
 /** What the form for a new task starts with. */
