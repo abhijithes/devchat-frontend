@@ -4,6 +4,8 @@ const TONES = {
     red: "bg-red-500 text-white group-hover:bg-red-600",
     green: "bg-green-500 text-white group-hover:bg-green-600",
     plain: "bg-zinc-100 text-zinc-700 group-hover:bg-zinc-200",
+    /** Something is going on that everyone should know about. */
+    violet: "bg-violet-600 text-white group-hover:bg-violet-700",
     /** Something is switched off, like the microphone. */
     dark: "bg-zinc-800 text-white group-hover:bg-zinc-700",
 };

@@ -1,3 +1,4 @@
+import type { CallNotes } from "../types/call";
 import type { BaseUserInfo } from "./types";
 
 export interface MessageFile {
@@ -94,6 +95,8 @@ export interface CallRecord {
     startedAt: string | Date;
     endedAt: string | Date;
     endedBy: "self" | "peer" | "timeout" | "system";
+    /** Only when everyone in the call agreed to them. */
+    notes?: CallNotes;
     createdAt?: string | Date;
     updatedAt?: string | Date;
 }

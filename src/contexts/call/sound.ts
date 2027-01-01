@@ -23,6 +23,8 @@ export interface SoundEvents {
  */
 export interface CallSound {
     setMuted: (isMuted: boolean) => void;
+    /** The one that is in use now. It can change during a call, for example to a headset. */
+    microphone: () => MediaStreamTrack | undefined;
     /** Tries to play again, right after the person pressed something. */
     play: () => void;
     close: () => void;

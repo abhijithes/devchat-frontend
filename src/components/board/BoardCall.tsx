@@ -2,6 +2,7 @@ import { Mic, MicOff, PhoneOff, Volume2 } from "lucide-react";
 import { useCall } from "../../contexts/CallContext";
 import type { ChatsListType } from "../../types/chat";
 import ChatCallButton from "../call/ChatCallButton";
+import { NotesMark } from "../call-notes/NotesSign";
 import { useCallStatus } from "../call/useCallStatus";
 
 const BUTTON = "size-10 shrink-0 centered rounded-full transition-colors cursor-pointer";
@@ -16,6 +17,7 @@ const BoardCall = ({ chat }: { chat: ChatsListType }) => {
     return (
         <div role="region" aria-label={`Call with ${title}`} className="shrink-0 flex items-center gap-1.5">
             <span className={`hidden md:block max-w-40 truncate text-xs ${isGood ? "text-green-600" : "text-zinc-500"}`}>{status}</span>
+            <NotesMark />
             {isSoundBlocked && (
                 <button
                     type="button"

@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import type { BaseUserInfo } from "../constant/types";
-import type { GroupCall } from "../types/call";
+import type { GroupCall, NotesState } from "../types/call";
 import type { ChatsListType } from "../types/chat";
 import type { CallKind, CallSignal, CallView, SavedCall } from "./call/types";
+import { useCallNotes } from "./call/useCallNotes";
 import { useGroupCall } from "./call/useGroupCall";
 import { useOpenedCall } from "./call/useOpenedCall";
 import { usePrivateCall } from "./call/usePrivateCall";
@@ -22,6 +23,11 @@ interface CallContextType extends CallView {
     toggleMute: () => void;
     /** For when the browser waits for a press before it plays anything. */
     playSound: () => void;
+    /** Whether notes are taken of this call. Null until someone asks for them. */
+    notes: NotesState | null;
+    askForNotes: () => void;
+    answerNotes: (agrees: boolean) => void;
+    stopNotes: () => void;
     /** The calls that run now in the groups of this person. */
     groupCalls: GroupCall[];
     /** The last call between two people, once it is saved, so that an open chat can show it. */
@@ -52,6 +58,7 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
     const { view, running, toggleMute, playSound } = useRunningCall();
     const { start: startCall, accept, hangUp, latestCallLog } = usePrivateCall(running, socket, chats);
     const { groupCalls, join: joinGroupCall, enter, hangUp: hangUpGroup } = useGroupCall(running, socket, chats);
+    const callNotes = useCallNotes(running, socket, view.state, chats);
     useWakeLock(view.state === "connecting" || view.state === "active");
 
     const acceptCall = useCallback(() => {
@@ -105,10 +112,11 @@ const CallProvider = ({ children }: { children: ReactNode }) => {
             endCall,
             toggleMute,
             playSound,
+            ...callNotes,
             groupCalls,
             latestCallLog,
         }),
-        [view, usersInChat, startCall, joinGroupCall, acceptCall, endCall, toggleMute, playSound, groupCalls, latestCallLog],
+        [view, usersInChat, startCall, joinGroupCall, acceptCall, endCall, toggleMute, playSound, callNotes, groupCalls, latestCallLog],
     );
 
     return <CallContext.Provider value={value}>{children}</CallContext.Provider>;

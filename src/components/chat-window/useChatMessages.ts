@@ -118,6 +118,7 @@ const useMessages = (roomId: string | undefined) => {
 /** The calls of a chat, as far back as `since`. */
 const useCallHistory = (roomId: string | undefined, since: number) => {
     const queryClient = useQueryClient();
+    const { socket } = useSocket();
     const { latestCallLog } = useCall();
 
     const { data, error, hasNextPage, isFetching, fetchNextPage } = useInfiniteQuery({
@@ -140,6 +141,19 @@ const useCallHistory = (roomId: string | undefined, since: number) => {
             queryClient.invalidateQueries({ queryKey: ["callLogs", roomId] });
         }
     }, [latestCallLog, roomId, queryClient]);
+
+    // The notes of a call were written, changed or deleted
+    useEffect(() => {
+        const reload = ({ roomId }: { roomId: string }) => queryClient.invalidateQueries({ queryKey: ["callLogs", roomId] });
+        // Notes may have been finished while the connection was lost.
+        const onConnect = () => roomId && reload({ roomId });
+        socket.on("call_notes", reload);
+        socket.on("connect", onConnect);
+        return () => {
+            socket.off("call_notes", reload);
+            socket.off("connect", onConnect);
+        };
+    }, [socket, roomId, queryClient]);
 
     const all = useMemo(() => inOrder(data?.pages, (page) => page.callLogs), [data]);
     const calls = useMemo(() => all.filter((call) => new Date(call.endedAt).getTime() >= since), [all, since]);

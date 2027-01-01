@@ -104,6 +104,13 @@ export const endpoints = {
     getCallLogsByRoom: (roomId: string, cursor: string | null) =>
         `${current_url}/call/call-log/${roomId}?cursor=${cursor ?? ""}`,
 
+    // Notes of a call
+    sendSpeech: (callId: string) => `${current_url}/call/notes/${callId}/sound`,
+    callNotes: (id: string) => `${current_url}/call/notes/${id}`,
+    spokenLines: (id: string) => `${current_url}/call/notes/${id}/lines`,
+    writeNotesAgain: (id: string) => `${current_url}/call/notes/${id}/retry`,
+    callSuggestion: (id: string, suggestionId: string) => `${current_url}/call/notes/${id}/suggestions/${suggestionId}`,
+
     // Browser notifications
     pushKey: `${current_url}/users/push/key`,
     subscribeToPush: `${current_url}/users/push/subscribe`,

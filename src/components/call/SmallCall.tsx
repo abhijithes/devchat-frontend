@@ -1,5 +1,6 @@
 import { Mic, MicOff, PhoneOff } from "lucide-react";
 import { useCall } from "../../contexts/CallContext";
+import { NotesMark } from "../call-notes/NotesSign";
 import Avatar from "../userIcon/Avatar";
 import { useCallStatus } from "./useCallStatus";
 
@@ -19,8 +20,9 @@ const SmallCall = ({ onOpen }: { onOpen: () => void }) => {
             <Avatar name={group ?? peer?.firstName ?? "?"} picture={group ? undefined : peer?.profilePicture} style="w-10 h-10" />
             <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-zinc-900 truncate">{title}</p>
-                <p className={`text-xs truncate ${isGood ? "text-green-600" : "text-zinc-500"}`}>
-                    {isSoundBlocked ? "Open it to hear the call" : status}
+                <p className={`flex items-center gap-1.5 text-xs ${isGood ? "text-green-600" : "text-zinc-500"}`}>
+                    <span className="truncate">{isSoundBlocked ? "Open it to hear the call" : status}</span>
+                    <NotesMark />
                 </p>
             </div>
             <button

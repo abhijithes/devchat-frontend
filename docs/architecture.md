@@ -79,6 +79,7 @@ Keys in use. Invalidate the one that a change affects:
 | `["groupCalls"]` | The calls that run now in your groups. `call:group` keeps it up to date |
 | `["messageSearch", roomId or "all", words]` | What a search found, page by page |
 | `["outbox", roomId]` | Your messages that are on their way or weren't sent. Never loaded from the server |
+| `["spokenLines", notesId]` | Everything that was said in a call with notes. The summary comes with `["callLogs", roomId]` |
 | `["githubCard", owner, repo, kind, number]` | What a link to GitHub leads to |
 | `["notifications"]` | Notifications |
 | `["user", id]` | Your own profile, with what is being typed into it |
@@ -179,6 +180,22 @@ After a call was accepted, both sides ask the server how the sound travels (`get
 The tab that has the call says `call:attach` after every reconnect. Otherwise the server gives the call up after 15 seconds. Every state ends by itself, so no call can wait forever.
 
 In `src/components/call/`, `CallOverlay` shows the call on every page: `CallScreen` in front of everything, or `SmallCall` as a bar beside it. `GroupCallBar` is on top of a group's chat while a call runs there.
+
+## Notes of calls
+
+Someone in a call can ask for notes: text, a short summary and suggested tasks. They are on only while everyone in the call has agreed. The server keeps count of that and tells the app with `notes:state`.
+
+In `src/contexts/call/`:
+
+| Part | Does |
+| --- | --- |
+| `useCallNotes` | Asking, answering and stopping. While notes are on, it sends what this person says |
+| `listener.ts` | Records this person's own microphone. Nobody else's: their browsers do that. So the notes know who spoke, and they work whatever carries the sound of the call |
+| `pieces.ts` | Where one piece ends: in a pause, and after 27 seconds at most. Silence isn't sent, because the service costs by the second |
+
+`public/listen.worklet.js` measures how loud it is. It is no timer in the page, because browsers slow those down in the background. A muted microphone gives silence, so nothing said then is recorded.
+
+In `src/components/call-notes/`, `NotesDialog` says what notes mean before someone agrees. It names the service that gets the sound, so change `SERVICE` there together with the server. `NotesSign` and `NotesMark` show everyone in the call that notes are taken. `CallNotesCard` is below the call in the chat, with a `SuggestedTask` for each task. **Add** opens the same form as a task from a message (`?addTask=<suggestion>`), filled in with what was said, and `SpokenTextDialog` has the whole text (`?callText=<notes>`). The server decides who may do what, and announces changes with `call_notes`.
 
 ## Whiteboards
 

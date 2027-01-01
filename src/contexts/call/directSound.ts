@@ -111,6 +111,10 @@ export class DirectSound implements CallSound {
         this.options.microphone.getAudioTracks().forEach((track) => (track.enabled = !isMuted));
     }
 
+    microphone() {
+        return this.options.microphone.getAudioTracks()[0];
+    }
+
     play() {
         this.speaker.play().then(
             () => this.options.events.onBlocked(false),

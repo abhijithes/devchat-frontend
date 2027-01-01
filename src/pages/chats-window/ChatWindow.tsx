@@ -1,7 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import BoardPanel from "../../components/board/BoardPanel";
 import { useBoardNews } from "../../components/board/useBoards";
+import SpokenTextDialog from "../../components/call-notes/SpokenTextDialog";
 import ChatHeader from "../../components/chat-window/ChatHeader";
 import ChatTimeline from "../../components/chat-window/ChatTimeline";
 import FloatingButtons from "../../components/chat-window/FloatingButtons";
@@ -11,6 +13,7 @@ import { distanceToBottom, NEAR_BOTTOM_PX } from "../../components/chat-window/s
 import TypingIndicator from "../../components/chat-window/TypingIndicator";
 import { useChatMessages } from "../../components/chat-window/useChatMessages";
 import { useChatPanels } from "../../components/chat-window/useChatPanels";
+import { changeMessages, withTask } from "../../components/chat-window/messageCache";
 import { quoteOf } from "../../components/chat-window/messagePreview";
 import { useJumpToMessage } from "../../components/chat-window/useJumpToMessage";
 import { useEditMessage } from "../../components/chat-window/useMessageActions";
@@ -20,6 +23,7 @@ import { useUnreadMention } from "../../components/chat-window/useUnreadMention"
 import { LeftMessageSkeleton, RightMessageSkeleton } from "../../components/chats/MessageSkeletons";
 import Spinner from "../../components/loaders/Spinner";
 import CreateTaskDialog from "../../components/message-task/CreateTaskDialog";
+import { startFromCall, startFromMessage } from "../../components/message-task/messageToTask";
 import TaskPanel from "../../components/message-task/TaskPanel";
 import { useManagedProjects } from "../../components/message-task/useManagedProjects";
 import { MessageSounds } from "../../constant/audio-files";
@@ -37,6 +41,7 @@ const ChatWindow = () => {
     const { activeChat, onlineUsers } = useUsersInChat();
     const roomId = activeChat?.roomId;
     const { startCall } = useCall();
+    const queryClient = useQueryClient();
 
     const chatMessages = useChatMessages(roomId);
     const { messages, calls, isLoading, isFetchingOlder, hasOlder, loadOlder } = chatMessages;
@@ -92,6 +97,8 @@ const ChatWindow = () => {
     const canCreateTasks = useManagedProjects().length > 0;
     const panels = useChatPanels();
     const messageForTask = canCreateTasks && messages.find(({ _id }) => _id === panels.messageId);
+    const callForTask = canCreateTasks && calls.find(({ notes }) => notes?.suggestions.some(({ _id }) => _id === panels.suggestionId));
+    const suggestedTask = callForTask && callForTask.notes?.suggestions.find(({ _id }) => _id === panels.suggestionId);
     const messageToForward = messages.find(({ _id }) => _id === panels.forwardId);
 
     // At the top, older messages are loaded above the ones that are in view.
@@ -208,6 +215,8 @@ const ChatWindow = () => {
                         canCreateTasks={canCreateTasks}
                         onCreateTask={({ _id }) => panels.createTask(_id)}
                         onOpenTask={panels.openTask}
+                        onAddTask={panels.addTask}
+                        onReadCall={panels.readCall}
                         highlightedId={highlightedId}
                     />
                 )}
@@ -243,11 +252,22 @@ const ChatWindow = () => {
             {messageForTask && (
                 <CreateTaskDialog
                     key={messageForTask._id}
-                    message={messageForTask}
+                    start={startFromMessage(messageForTask)}
                     chatMembers={activeChat?.allMembers ?? []}
+                    onCreated={(id) => changeMessages(queryClient, messageForTask.roomId, withTask(messageForTask._id, { id }))}
                     onClose={panels.close}
                 />
             )}
+            {callForTask && callForTask.notes && suggestedTask && !suggestedTask.task && (
+                <CreateTaskDialog
+                    key={suggestedTask._id}
+                    start={startFromCall(suggestedTask, callForTask.notes._id, callForTask.startedAt)}
+                    chatMembers={activeChat?.allMembers ?? []}
+                    onCreated={() => queryClient.invalidateQueries({ queryKey: ["callLogs", callForTask.roomId] })}
+                    onClose={panels.close}
+                />
+            )}
+            {panels.callTextId && <SpokenTextDialog key={panels.callTextId} notesId={panels.callTextId} onClose={panels.close} />}
             {messageToForward && (
                 <ForwardDialog key={messageToForward._id} message={messageToForward} onClose={panels.close} />
             )}

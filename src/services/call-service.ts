@@ -52,7 +52,7 @@ export const joinGroupCall = async (roomId: string): Promise<{ call: GroupCall; 
     return data;
 };
 
-type NewCallLog = Omit<CallRecord, "_id" | "callerId" | "peerId" | "createdAt" | "updatedAt"> & {
+type NewCallLog = Omit<CallRecord, "_id" | "callerId" | "peerId" | "createdAt" | "updatedAt" | "notes"> & {
     callerId: string;
     peerId: string;
 };

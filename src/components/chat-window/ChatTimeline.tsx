@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import CallNotesCard from "../call-notes/CallNotesCard";
 import type { CallRecord, Message } from "../../constant/messages";
 import { ChatLogMessage } from "../call/ChatLogMessage";
 import GroupCallRecord from "../call/GroupCallRecord";
@@ -27,6 +28,10 @@ interface ChatTimelineProps {
     canCreateTasks: boolean;
     onCreateTask: (message: Message) => void;
     onOpenTask: (taskId: string) => void;
+    /** Adds a task that the notes of a call suggest. */
+    onAddTask: (suggestionId: string) => void;
+    /** Shows everything that was said in a call. */
+    onReadCall: (notesId: string) => void;
     /** The message that someone came here for. */
     highlightedId: string | null;
 }
@@ -52,7 +57,7 @@ const toTimeline = (messages: Message[], calls: CallRecord[], outbox: Message[])
 };
 
 /** Messages and calls together, from old to new. */
-const ChatTimeline = ({ messages, outbox, calls, myId, onRedial, highlightedId, ...rest }: ChatTimelineProps) => {
+const ChatTimeline = ({ messages, outbox, calls, myId, onRedial, onAddTask, onReadCall, highlightedId, ...rest }: ChatTimelineProps) => {
     const items = useMemo(() => toTimeline(messages, calls, outbox), [messages, calls, outbox]);
 
     return (
@@ -61,11 +66,25 @@ const ChatTimeline = ({ messages, outbox, calls, myId, onRedial, highlightedId, 
                 if (item.type === "call") {
                     const { callerId } = item.call;
                     const caller = typeof callerId === "string" ? callerId : callerId?._id;
-                    if (item.call.isGroup) {
-                        return <GroupCallRecord key={item.key} call={item.call} isMine={caller === myId} />;
-                    }
+                    const { isGroup, notes, roomId } = item.call;
                     return (
-                        <ChatLogMessage key={item.key} call={item.call} onRedial={onRedial} isOutgoing={caller === myId} />
+                        <div key={item.key}>
+                            {isGroup ? (
+                                <GroupCallRecord call={item.call} isMine={caller === myId} />
+                            ) : (
+                                <ChatLogMessage call={item.call} onRedial={onRedial} isOutgoing={caller === myId} />
+                            )}
+                            {notes && (
+                                <CallNotesCard
+                                    notes={notes}
+                                    roomId={roomId}
+                                    canCreateTasks={rest.canCreateTasks}
+                                    onAddTask={onAddTask}
+                                    onOpenTask={rest.onOpenTask}
+                                    onRead={onReadCall}
+                                />
+                            )}
+                        </div>
                     );
                 }
 
