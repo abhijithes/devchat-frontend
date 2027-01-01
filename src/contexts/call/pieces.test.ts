@@ -41,8 +41,8 @@ describe("the pieces that go into the notes", () => {
     });
 
     it("never get longer than the service takes", () => {
-        const { cuts } = play([SPEECH, 28]);
-        expect(cuts).toEqual([["send", 27]]);
+        const { cuts } = play([SPEECH, 60]);
+        expect(cuts).toEqual([["send", 27], ["send", 54]]);
     });
 
     it("don't count a click, or the sound of a fan", () => {
@@ -50,6 +50,6 @@ describe("the pieces that go into the notes", () => {
         // It takes a moment to get used to a fan. Speech above it is still heard.
         const fan = 0.012;
         expect(play([fan, 11]).cuts.every(([cut]) => cut === "forget")).toBe(true);
-        expect(play([fan, 4], [SPEECH, 2], [fan, 4]).cuts).toEqual([["send", 9]]);
+        expect(play([fan, 4], [SPEECH, 2], [fan, 4]).cuts).toEqual([["send", 8]]);
     });
 });

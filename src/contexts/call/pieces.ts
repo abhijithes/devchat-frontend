@@ -14,13 +14,16 @@ const SHORTEST_SPEECH_MS = 250;
 const QUIETEST = 0.006;
 /** Speech is this much louder than the room. */
 const ABOVE_ROOM = 3;
+/** No room is louder than this. Otherwise, someone who talks without a pause would become the room. */
+const LOUDEST_ROOM = 0.02;
 
 /** How loud the room is when nobody speaks. It falls at once and rises slowly, so speech doesn't count as the room. */
 export class Room {
     private loudness = QUIETEST;
 
     isSpeech(loudness: number) {
-        this.loudness = loudness < this.loudness ? loudness : this.loudness + (loudness - this.loudness) * 0.01;
+        const now = Math.min(loudness, LOUDEST_ROOM);
+        this.loudness = now < this.loudness ? now : this.loudness + (now - this.loudness) * 0.002;
         return loudness > Math.max(QUIETEST, this.loudness * ABOVE_ROOM);
     }
 }
