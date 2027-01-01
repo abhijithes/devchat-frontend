@@ -21,7 +21,7 @@ The server is a separate repository, `devchat-backend`. Its `docs/api.md` descri
 | --- | --- |
 | `src/App.tsx` | Providers and all addresses |
 | `src/layouts/` | Frames around pages: `AppLayout` (needs a login), `TaskLayout`, `ChatLayout` |
-| `src/pages/`, `src/components/` | Screens and their parts. A large screen has a folder of its own in `components/`: `chat-window`, `board`, `project`, `TaskTable`, `profile`, `personal-tasks` |
+| `src/pages/`, `src/components/` | Screens and their parts. A large screen has a folder of its own in `components/`: `chat-window`, `board`, `call-notes`, `project`, `TaskTable`, `profile`, `personal-tasks` |
 | `src/contexts/` | Shared state: live connection and notifications, chat list, calls, loader |
 | `src/services/` | One typed function for every request to the server |
 | `src/types/` | What the server sends and gets |

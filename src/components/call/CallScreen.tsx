@@ -91,7 +91,7 @@ const CallScreen = ({ onMinimize }: { onMinimize: () => void }) => {
                 )}
 
                 {isRunning && (
-                    <div className="flex items-start justify-center gap-4 sm:gap-6 mt-1">
+                    <div className="flex items-start justify-center gap-3 sm:gap-6 mt-1">
                         <CallButton
                             name={isMuted ? "Unmute microphone" : "Mute microphone"}
                             label={isMuted ? "Unmute" : "Mute"}
