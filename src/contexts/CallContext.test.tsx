@@ -460,7 +460,7 @@ describe("calls", () => {
 
             it("asks everyone, after saying what that means", async () => {
                 await click("Take notes");
-                screen.getByText(/Deepgram, a speech service/);
+                screen.getByText(/Sarvam or Deepgram to be turned into text/);
                 expect(sent("notes:ask")).toHaveLength(0);
                 await click("Ask everyone");
                 expect(sent("notes:ask")).toEqual([{ callId: "g-1" }]);
