@@ -2,12 +2,13 @@ import { Lock, MicVocal, NotebookPen, Sparkles } from "lucide-react";
 import { useId } from "react";
 import Overlay from "../group-details/Overlay";
 
-/** The service that the server uses (services/callNotes/ there). People have to know who gets their voice. */
-const SERVICE = "Sarvam";
+/** The services that the server uses (services/callNotes/ there). People have to know who gets what they say. */
+const SPEECH_SERVICE = "Deepgram";
+const WRITING_SERVICE = "Cloudflare";
 
 const FACTS = [
-    { icon: MicVocal, text: `What each person says goes to ${SERVICE}, a speech service, and comes back as text. DevChat doesn't keep the sound.` },
-    { icon: Sparkles, text: "After the call, everyone in this chat sees a short summary with suggested tasks." },
+    { icon: MicVocal, text: `What each person says goes to ${SPEECH_SERVICE}, a speech service, and comes back as text. DevChat doesn't keep the sound.` },
+    { icon: Sparkles, text: `After the call, ${WRITING_SERVICE}'s AI writes a short summary with suggested tasks from that text. Everyone in this chat sees it.` },
     { icon: Lock, text: "Only the people in the call can read everything that was said. Anyone in it can stop the notes at any time." },
 ];
 
